@@ -51,7 +51,27 @@
   .upg small { grid-column: 1; color: var(--dim); font-size: 11px; }
   .upg button { grid-row: 1 / 3; grid-column: 2; padding: 6px 10px; font-size: 12px; min-width: 96px; }
   .upg button.max { opacity: .5; }
-  .shellList { display: grid; gap: 6px; }
+  .shellBtn { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 18px; color: #e9dfc4; cursor: pointer; }
+  .shellBtn:hover { border-color: var(--accent); }
+  .shellBtn img { height: 34px; display: block; border-radius: 3px; }
+  #shellBtnImgs { display: flex; gap: 6px; }
+  #shellModal { background: rgba(0,0,0,.7); z-index: 20; }
+  .shellPanel { max-width: 1180px; }
+  .shellHead { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .shellHead h1 { margin: 0; color: #e9dfc4; }
+  .shellHead button { margin-left: auto; }
+  .shellSlots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+  .slot { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 10px 14px; border: 2px dashed rgba(217,164,65,.35); border-radius: 6px; cursor: pointer; }
+  .slot.active { border-style: solid; border-color: #f0c25a; background: rgba(217,164,65,.12); }
+  .slot img { height: 56px; border-radius: 3px; }
+  .slot b { font-size: 20px; color: #f0c25a; }
+  .shellGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .shellGrid { grid-template-columns: repeat(2, 1fr); } .shellSlots { grid-template-columns: 1fr; } }
+  .shellGrid .shc { padding: 12px 14px; font-size: 14px; }
+  .shellGrid .shc b { font-size: 16px; }
+  .shellGrid .mb { font-size: 12px; grid-template-columns: 68px 1fr 36px; }
+  .shellGrid .mb i { height: 8px; }
+  .shellGrid .chips span { font-size: 12px; padding: 2px 8px; }
   .shc { border: 1px solid rgba(255,255,255,.1); border-radius: 4px; padding: 7px 9px; cursor: pointer; background: rgba(30,28,22,.6); font-size: 12px; line-height: 1.5; position: relative; }
   .shc:hover { border-color: #7a6a40; }
   .shc.sel { border-color: var(--accent); background: rgba(70,56,25,.55); }
@@ -184,8 +204,6 @@
     <div id="tankInfo"></div>
     <h2 class="stencil" style="margin-top:16px">업그레이드</h2>
     <div id="upgList"></div>
-    <h2 class="stencil" style="margin-top:16px">포탄 <small style="font-family:system-ui;letter-spacing:0;color:var(--dim)">· 2종 선택 · 클릭: 2번 칸에 싣기 · 우클릭: 1·2번 순서 바꾸기</small></h2>
-    <div id="shellList" class="shellList"></div>
   </div>
   <div class="hg-bottom">
     <div class="glass hg-opts">
@@ -193,6 +211,7 @@
       <div><h2>AI 난이도</h2><div id="diffList" class="opts"></div></div>
       <div><h2>그래픽</h2><label class="help" style="margin:0"><input type="checkbox" id="lowGfx"> 저사양 모드</label></div>
     </div>
+    <button id="shellBtn" class="glass shellBtn" title="포탄 선택"><span class="stencil">포탄</span><span id="shellBtnImgs"></span></button>
     <button id="startBtn" class="deploy" disabled>출격</button>
     <details class="glass mpBox">
       <summary>멀티플레이 (같은 네트워크의 친구와 · 서버: node server.js)</summary>
@@ -208,6 +227,14 @@
         <div class="btns"><button id="mpStart" class="big">경기 시작</button><button id="mpLeave">나가기</button></div>
       </div>
     </details>
+  </div>
+</div>
+
+<div id="shellModal" class="screen hidden">
+  <div class="panel glass shellPanel">
+    <div class="shellHead"><h1 class="stencil">포탄 선택</h1><span class="help" style="margin:0">위의 칸을 누른 뒤 아래에서 포탄을 고르세요 · 1번 60% · 2번 40% 적재</span><button id="shellDone" class="big">확인</button></div>
+    <div id="shellSlots" class="shellSlots"></div>
+    <div id="shellList" class="shellGrid"></div>
   </div>
 </div>
 
@@ -3477,6 +3504,7 @@ addEventListener('pointerup', () => { pv.drag = null; });
 
 // ── 포탄 이미지: 탄종별 실제 형태를 3D로 만들어 한 번 촬영 ──
 const shellImgs = {};
+let shellSlot = 0;   // 포탄 선택 화면에서 고를 칸
 function shellModel(k) {
   const g = new THREE.Group();
   const L = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), 32), mat); g.add(m); return m; };
@@ -3555,6 +3583,8 @@ function buildMenu() {
   const renderShells = () => {
     const c = Sim.applyUpgrades(Sim.TANKS[settings.tank], upgOf(settings.tank)), lo = loadoutOf();
     const pen = (k, d) => k === 'HE' ? c.gun.cal * 0.35 : c.gun.pen * Sim.SHELLS[k].pen * Math.max(0.2, 1 - Sim.SHELLS[k].fall * d / 1000);
+    $('shellBtnImgs').innerHTML = lo.map(k => `<img src="${shellImgs[k]}" alt="${k}" title="${k}">`).join('');
+    $('shellSlots').innerHTML = lo.map((k, i) => `<div class="slot ${i === shellSlot ? 'active' : ''}" data-slot="${i}"><img src="${shellImgs[k]}" alt="${k}"><div><b>${i + 1}번 · ${k}</b> ${Sim.SHELLS[k].desc}<div class="help" style="margin:0">${i ? '40' : '60'}% 적재 · 전투 중 ${i + 1} 키</div></div></div>`).join('');
     $('shellList').innerHTML = Sim.SHELL_ORDER.map(k => {
       const S = Sim.SHELLS[k], idx = lo.indexOf(k), col = '#' + TRACER_COLOR[k].toString(16).padStart(6, '0');
       const mb = (label, v, max) => `<div class="mb"><span>${label}</span><i><b style="width:${Math.min(100, v / max * 100)}%;background:${col}"></b></i><span>${Math.round(v)}</span></div>`;
@@ -3566,16 +3596,22 @@ function buildMenu() {
         ${chips.length ? `<div class="chips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</div>`;
     }).join('');
   };
+  // 포탄 선택 화면: 칸(1번·2번)을 고른 뒤 포탄 카드를 누르면 그 칸에 실림. 다른 칸에 있던 탄이면 서로 바뀜
+  $('shellSlots').onclick = e => { const el = e.target.closest('.slot'); if (el) { shellSlot = +el.dataset.slot; renderShells(); } };
   $('shellList').onclick = e => {
     const el = e.target.closest('.shc'); if (!el) return;
-    const k = el.dataset.shell, lo = loadoutOf().slice();
-    if (lo.includes(k)) return;            // 이미 실은 탄은 그대로 (항상 2종 유지)
-    lo[1] = k;                             // 새로 고른 탄은 2번 자리로
-    prog.shells = lo; saveProg(); sync();
+    const k = el.dataset.shell, lo = loadoutOf().slice(), other = 1 - shellSlot;
+    if (lo[other] === k) lo[other] = lo[shellSlot];
+    lo[shellSlot] = k;
+    prog.shells = lo; saveProg();
+    shellSlot = other;                     // 다음 클릭은 다른 칸으로
+    sync();
   };
-  $('shellList').oncontextmenu = e => {    // 우클릭: 1번과 2번 순서 바꾸기
-    e.preventDefault(); prog.shells = loadoutOf().slice().reverse(); saveProg(); sync();
-  };
+  const openShells = v => { $('shellModal').classList.toggle('hidden', !v); if (v) { shellSlot = 0; renderShells(); } };
+  $('shellBtn').onclick = () => openShells(true);
+  $('shellDone').onclick = () => openShells(false);
+  $('shellModal').onclick = e => { if (e.target.id === 'shellModal') openShells(false); };
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !$('shellModal').classList.contains('hidden')) openShells(false); });
   $('upgList').onclick = e => {
     const k = e.target.dataset.upg; if (!k) return;
     const u = upgOf(settings.tank), cost = Sim.UPG_COST[u[k]];
