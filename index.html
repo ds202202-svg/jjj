@@ -221,7 +221,7 @@
     <div class="glass hg-opts">
       <div><h2>맵</h2><div id="mapList" class="opts"></div></div>
       <div><h2>AI 난이도</h2><div id="diffList" class="opts"></div></div>
-      <div><h2>소리</h2><input type="range" id="vol" min="0" max="100" style="width:110px"></div>
+      <div><h2>소리</h2><input type="range" id="vol" min="0" max="100" style="width:100px"> <button id="sndTest" style="padding:4px 8px;font-size:12px">소리 테스트</button></div>
       <div><h2>그래픽</h2><label class="help" style="margin:0"><input type="checkbox" id="lowGfx"> 저사양 모드</label></div>
     </div>
     <button id="mgBtn" class="glass shellBtn" title="기관총 교체"><span class="stencil">기관총</span><span id="mgBtnImg"></span></button>
@@ -277,6 +277,7 @@
   <div id="hitText"><b></b><span></span></div>
   <div id="hitDir"></div>
   <div id="center"></div>
+  <div id="sndHint" style="position:absolute;top:56px;left:16px;font-size:12px;color:#ffcf6a;display:none">🔇 화면을 클릭하면 소리가 켜집니다</div>
   <div id="kcLabel">KILL CAM · 아무 키나 누르면 건너뜀 · K: 킬캠 끄기/켜기</div>
   <div id="spec"></div>
   <canvas id="minimap" width="400" height="400"></canvas>
@@ -1553,6 +1554,7 @@ addEventListener('keydown', () => GameAudio.resume(), true);
 document.addEventListener('click', e => { if (e.target.closest('button, .card, .shc, .slot')) GameAudio.play('click'); }, true);
 $('vol').value = Math.round((prog.vol ?? 0.8) * 100);
 GameAudio.setVolume(prog.vol ?? 0.8);
+$('sndTest').addEventListener('click', () => { GameAudio.resume(); GameAudio.whenReady().then(() => GameAudio.test()); });
 $('vol').addEventListener('input', e => { prog.vol = e.target.value / 100; GameAudio.setVolume(prog.vol); saveProg(); });
 $('lowGfx').checked = LOW;
 $('lowGfx').addEventListener('change', e => { const u = new URL(location.href); if (e.target.checked) u.searchParams.set('low', '1'); else u.searchParams.delete('low'); location.href = u.href; });
@@ -1580,6 +1582,7 @@ renderer.setAnimationLoop(() => {
     const focus = updateCamera(dt);
     updateKillcam(dt);
     GameAudio.listener(camera);
+    $('sndHint').style.display = GameAudio.state === 'running' ? 'none' : 'block';
     GameAudio.engines(game.tanks, me.id, dt);
     GameAudio.muffle(kc.on);
     if (me.alive && lastReload > 0 && me.reload <= 0) GameAudio.play('reload');
