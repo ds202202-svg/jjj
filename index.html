@@ -59,7 +59,9 @@
   .shellBtn:hover { border-color: var(--accent); }
   .shellBtn img { height: 34px; display: block; border-radius: 3px; }
   #shellBtnImgs { display: flex; gap: 6px; }
-  #shellModal { background: rgba(0,0,0,.7); z-index: 20; }
+  #shellModal, #mgModal { background: rgba(0,0,0,.7); z-index: 20; }
+  .mgc .buy { margin-top: 8px; width: 100%; }
+  .mgc.locked img { filter: grayscale(.7) brightness(.7); }
   .shellPanel { max-width: 1180px; }
   .shellHead { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .shellHead h1 { margin: 0; color: #e9dfc4; }
@@ -221,6 +223,7 @@
       <div><h2>AI 난이도</h2><div id="diffList" class="opts"></div></div>
       <div><h2>그래픽</h2><label class="help" style="margin:0"><input type="checkbox" id="lowGfx"> 저사양 모드</label></div>
     </div>
+    <button id="mgBtn" class="glass shellBtn" title="기관총 교체"><span class="stencil">기관총</span><span id="mgBtnImg"></span></button>
     <button id="shellBtn" class="glass shellBtn" title="포탄 선택"><span class="stencil">포탄</span><span id="shellBtnImgs"></span></button>
     <button id="startBtn" class="deploy" disabled>출격</button>
     <details class="glass mpBox">
@@ -237,6 +240,13 @@
         <div class="btns"><button id="mpStart" class="big">경기 시작</button><button id="mpLeave">나가기</button></div>
       </div>
     </details>
+  </div>
+</div>
+
+<div id="mgModal" class="screen hidden">
+  <div class="panel glass shellPanel">
+    <div class="shellHead"><h1 class="stencil">기관총</h1><span class="help" style="margin:0">가까이 온 적에게 전차장이 자동으로 쏩니다 · 상대 전차장을 부상시켜 기관총을 멈추게 할 수 있음 · 업그레이드는 오른쪽 패널 '기관총 개량'</span><button id="mgDone" class="big">확인</button></div>
+    <div id="mgList" class="shellGrid" style="margin-top:16px"></div>
   </div>
 </div>
 
@@ -408,9 +418,9 @@ function buildScene(game) {
 }
 
 // ── 탱크 모델 (client/models.js) ──
-const buildModel = type => TankModels.build(THREE, UTILS, type, Sim.TANKS[type]);
+const buildModel = (type, mg) => TankModels.build(THREE, UTILS, type, Sim.TANKS[type], { mg });
 function makeTankMesh(t) {
-  const model = buildModel(t.type);
+  const model = buildModel(t.type, t.mg.type);
   scene.add(model.root);
   const marker = document.createElement('div');
   marker.className = 'tm';
@@ -588,6 +598,20 @@ function applyBoom(m, t, dt) {
 const TRACER_COLOR = { AP: 0xffa040, APHE: 0xff7a30, APCR: 0xd8ecff, APDS: 0xf4f8ff, HE: 0xffe070, HEAT: 0xff5a3a };
 const tracerGeo = new THREE.CylinderGeometry(0.015, 0.08, 1, 8, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
 const tracerMats = {}, glowMats = {};
+// 기관총 예광탄: 총구에서 탄착점까지 빠르게 날아가는 짧은 빛줄기
+const mgTracers = [], mgTracerGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 4).rotateX(Math.PI / 2);
+const mgTracerMat = new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const mgPool = [];
+function updateMgTracers(dt) {
+  for (let i = mgTracers.length - 1; i >= 0; i--) {
+    const r = mgTracers[i];
+    if (!r.mesh) { r.mesh = mgPool.pop() || new THREE.Mesh(mgTracerGeo, mgTracerMat); r.mesh.scale.set(1, 1, 3); scene.add(r.mesh); }
+    r.t += dt;
+    const k = Math.min(1, r.t / Math.max(0.02, r.dur));
+    r.mesh.position.lerpVectors(r.from, r.to, k); r.mesh.lookAt(r.to);
+    if (k >= 1) { scene.remove(r.mesh); mgPool.push(r.mesh); mgTracers.splice(i, 1); }
+  }
+}
 for (const [k, c] of Object.entries(TRACER_COLOR)) {
   tracerMats[k] = new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   glowMats[k] = new THREE.SpriteMaterial({ map: puffTex, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -641,6 +665,8 @@ function loadProg() {
 const prog = loadProg();
 const saveProg = () => { try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch {} };
 const upgOf = type => (prog.upg[type] ||= Object.fromEntries(Object.keys(Sim.UPGRADES).map(k => [k, 0])));
+const mgOf = type => { const m = prog.mg && prog.mg[type]; return Sim.MGUNS[m] && mgOwned(m, type) ? m : Sim.MG_DEFAULT[Sim.TANKS[type].nation]; };
+const mgOwned = (m, type) => m === Sim.MG_DEFAULT[Sim.TANKS[type].nation] || (prog.mgOwned || []).includes(m);
 const loadoutOf = () => (Sim.cleanLoadout(prog.shells) || (prog.shells = ['AP', 'APCR']));
 const upgTotal = type => Object.values(upgOf(type)).reduce((a, b) => a + b, 0);
 
@@ -669,7 +695,7 @@ function startGame() {
   const types = Object.keys(Sim.TANKS);
   const pick = () => types[Math.floor(Math.random() * types.length)];
   const comp = [settings.tank, pick(), pick(), pick(), pick()]; // 양 팀 같은 구성
-  const slots = comp.map((tank, i) => ({ name: i === 0 ? '나' : `알파 ${i + 1}`, team: 'A', tank, ai: i !== 0, difficulty: settings.diff, upg: i === 0 ? upgOf(tank) : null, shells: i === 0 ? loadoutOf() : null }));
+  const slots = comp.map((tank, i) => ({ name: i === 0 ? '나' : `알파 ${i + 1}`, team: 'A', tank, ai: i !== 0, difficulty: settings.diff, upg: i === 0 ? upgOf(tank) : null, shells: i === 0 ? loadoutOf() : null, mg: i === 0 ? mgOf(tank) : null }));
   [...comp].sort(() => Math.random() - 0.5).forEach((tank, i) => slots.push({ name: `브라보 ${i + 1}`, team: 'B', tank, ai: true, difficulty: settings.diff }));
   net.active = false;
   setupGame(Sim.createGame({ map: MAPS[settings.map], slots, seed: Math.floor(Math.random() * 1e6) }), 0);
@@ -688,6 +714,8 @@ function setupGame(g, myId) {
   debris.length = 0;
   for (const r of rings) scene.remove(r.m);
   rings.length = 0;
+  for (const r of mgTracers) if (r.mesh) scene.remove(r.mesh);
+  mgTracers.length = 0;
   if (kc.on) endKillcam();
   kc.cooldown = 0;
   buildScene(game);
@@ -843,6 +871,18 @@ function updateTanks(dt) {
     if (m.tl !== tl) { m.setTrack(1, tl); m.tl = tl; }
     if (m.tr !== tr) { m.setTrack(-1, tr); m.tr = tr; }
     if (m.gs !== t.mod.gun) { m.setGun(t.mod.gun); m.gs = t.mod.gun; }
+    // 기관총 거치대: 최근 사격한 곳을 향하고, 쉬면 정면으로 돌아옴
+    if (m.station && t.alive) {
+      let yaw = 0, pitch = 0;
+      if (m.mgAim && performance.now() - m.mgAim.t < 1500) {
+        m.station.parent.updateMatrixWorld(true);
+        const lp = m.station.parent.worldToLocal(m.mgAim.to.clone()).sub(m.station.position);
+        yaw = Math.atan2(lp.x, lp.z); pitch = clamp(Math.atan2(lp.y - 0.42, Math.hypot(lp.x, lp.z)), -0.3, 0.6);
+      }
+      m.station.rotation.y = lerpAngle(m.station.rotation.y, yaw, Math.min(1, dt * 8));
+      m.mgPitch.rotation.x = lerp(m.mgPitch.rotation.x, -pitch, Math.min(1, dt * 8));
+    }
+    for (const g of m.crew || []) g.visible = t.alive && !(t.mgDown > 0);   // 부상당하면 해치 안으로
     if (t.alive && t.mod.engine && dt > 0 && (m.engT = (m.engT ?? 0) - dt) <= 0) {
       emit(m.root.localToWorld(new THREE.Vector3(0, 0.7 + t.d.hull[1], -t.d.hull[2] * 0.35)), { color: t.mod.engine === 2 ? 0x1e1c1a : 0x6a665e, size: 0.9, grow: 2.2, life: 4, opacity: 0.55, vel: new THREE.Vector3(0.4, 2.5, 0.2), drag: 0.6 });
       m.engT = t.mod.engine === 2 ? 0.1 : 0.22;
@@ -960,6 +1000,21 @@ function handleEvents() {
       killLog(e.by != null ? game.tanks[e.by] : null, t);
       if (e.by === me.id && t.team !== me.team) showHitText(e.ammo ? '탄약고 유폭! 격파' : '격파!', `${t.name} (${t.d.name})`, '#8fd16a');
       if (e.target === me.id) { gunner = false; showHitText('격파당했습니다', '아군을 관전합니다 · 좌/우 클릭으로 전환', '#ff5a4a'); }
+    } else if (e.type === 'mg') {
+      const m = meshes[e.tank], to = v3(e.to);
+      m.mgAim = { to, t: performance.now() };
+      if (m.mgMuzzle) {
+        const mz = m.mgMuzzle.getWorldPosition(new THREE.Vector3());
+        emit(mz, { color: 0xffd080, add: true, size: 0.35 + Math.random() * 0.2, life: 0.05 });
+        if ((m.mgN = (m.mgN || 0) + 1) % 3 === 0) mgTracers.push({ from: mz, to, t: 0, dur: mz.distanceTo(to) / 800 });   // 3발마다 예광탄
+        if (e.hit === 'tank' && m.mgN % 2 === 0) FX.sparks(to, 3, 0xffe0a0);
+        else if (e.hit && m.mgN % 3 === 0) emit(to, { color: 0x8a7a5e, size: 0.4, grow: 1.2, life: 0.6, opacity: 0.5, vel: new THREE.Vector3(0, 1.2, 0) });
+      }
+      if (e.wound != null) {
+        const tt = game.tanks[e.wound];
+        if (e.tank === me.id) showHitText('적 전차장 부상', `${tt.name} 기관총 10초 정지`, '#8fd16a');
+        if (e.wound === me.id) showHitText('전차장 부상', '기관총 10초 정지', '#ff8a6a');
+      }
     } else if (e.type === 'break') {
       const o = game.obstacles[e.i];
       o.fallen = true; o.fallDir = e.dir;
@@ -1031,7 +1086,7 @@ function updateHUD(dt, focus) {
   $('hpBar').style.background = t.hp < d.hp * 0.3 ? '#e0563f' : 'var(--ok)';
   $('hpText').textContent = `HP ${Math.ceil(t.hp)} / ${d.hp}`;
   $('mods').innerHTML = Sim.MOD_KEYS.map(k => `<span class="d${t.mod[k]}">${Sim.MODULES[k].name}${t.mod[k] && t.modT[k] > 0 ? ' ' + Math.ceil(t.modT[k]) + 's' : ''}</span>`).join('');
-  $('flags').innerHTML = (t.fire > 0 ? '<span>화재</span>' : '') + (t.hp < d.hp * 0.3 ? '<span>기동력 저하</span>' : '');
+  $('flags').innerHTML = (t.fire > 0 ? '<span>화재</span>' : '') + (t.mgDown > 0 ? `<span>전차장 부상 ${Math.ceil(t.mgDown)}s</span>` : '') + (t.hp < d.hp * 0.3 ? '<span>기동력 저하</span>' : '');
   $('speed').textContent = `${Math.round(Math.abs(t.v) * 3.6)} km/h${t.v < -0.2 ? ' 후진' : ''} · ${gunner ? `포수석 ${zoom}배` : '3인칭'}`;
   $('shells').innerHTML = t.loadout.map((k, i) =>
     `<div class="sh ${k === t.shell ? 'sel' : ''} ${t.ammo[k] ? '' : 'empty'}"><span>${i + 1} ${k} <small>${Sim.SHELLS[k].desc}</small></span><span>${t.ammo[k]}</span></div>`).join('');
@@ -1137,7 +1192,7 @@ function netConnect() {
   let ws;
   try { ws = new WebSocket(`ws://${addr}/ws`); } catch { return mpMsg('주소 형식이 올바르지 않습니다.'); }
   net.ws = ws;
-  ws.onopen = () => { mpMsg('접속됨'); netSend({ t: 'join', name: $('mpName').value, tank: settings.tank, upg: upgOf(settings.tank), shells: loadoutOf() }); };
+  ws.onopen = () => { mpMsg('접속됨'); netSend({ t: 'join', name: $('mpName').value, tank: settings.tank, upg: upgOf(settings.tank), shells: loadoutOf(), mg: mgOf(settings.tank) }); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } onNet(m); };
   ws.onerror = () => mpMsg('접속 실패: 서버가 실행 중인지, 주소와 포트가 맞는지 확인하세요.');
   ws.onclose = () => {
@@ -1186,6 +1241,7 @@ function onSnap(m) {
     t.hp = a[11]; t.alive = !!a[12]; t.reload = a[13]; t.shell = Sim.SHELL_ORDER[a[14]] || t.shell; t.fire = a[15]; t.track = a[16];
     t.vel = { x: a[17], y: 0, z: a[18] };
     if (a[26] != null) Sim.MOD_KEYS.forEach((k, i) => { t.mod[k] = Math.floor(a[26] / 3 ** i) % 3; });
+    t.mgDown = a[27] ? Math.max(t.mgDown || 0, 0.1) : 0;
     if (t === me) {
       // 재조정: 서버 상태로 되돌린 뒤 아직 확인 안 된 입력을 다시 적용
       const bx = me.x, by = me.y, bz = me.z;
@@ -1277,9 +1333,10 @@ const pv = (() => {
   return { r, sc, hangar, cam: new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 200), model: null, type: null, yaw: 2.5, pitch: 0.16, drag: null, time: 0 };
 })();
 function setPreview(type) {
-  if (pv.type === type) return;
+  const key = type + '/' + mgOf(type);
+  if (pv.key === key) return;
   if (pv.model) { pv.sc.remove(pv.model.root); disposeGroup(pv.model.root); }
-  pv.model = buildModel(type); pv.type = type;
+  pv.model = buildModel(type, mgOf(type)); pv.type = type; pv.key = key;
   pv.sc.add(pv.model.root);
 }
 function renderPreview(w, h) {
@@ -1321,6 +1378,39 @@ function shellModel(k) {
   g.rotation.z = -Math.PI / 2; g.position.x = -1.8;
   return g;
 }
+const mgImgs = {};
+function shootMgs() {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0x1a1915);
+  sc.add(new THREE.HemisphereLight(0xd8e0ea, 0x2a261e, 1.3));
+  const key = new THREE.DirectionalLight(0xfff0d8, 3); key.position.set(-2, 4, 5); sc.add(key);
+  const rim = new THREE.DirectionalLight(0xbcd0ff, 1.5); rim.position.set(3, 2, -4); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(26, 300 / 96, 0.1, 50);
+  cam.position.set(1.25, 0.3, 0.38); cam.lookAt(0, 0.02, 0.38);
+  pv.r.setSize(300, 96, false);
+  for (const k of Object.keys(Sim.MGUNS)) {
+    const m = TankModels.mgModel(THREE, k); m.rotation.y = -0.12; sc.add(m);
+    const lamp = new THREE.PointLight(0xffffff, 6, 4); lamp.position.set(0.8, 0.6, 0.6); sc.add(lamp);
+    pv.r.render(sc, cam);
+    mgImgs[k] = pv.r.domElement.toDataURL('image/png');
+    sc.remove(m, lamp); disposeGroup(m);
+  }
+}
+function renderMgs() {
+  const type = settings.tank, cur = mgOf(type), lv = upgOf(type).mgun || 0;
+  $('mgBtnImg').innerHTML = `<img src="${mgImgs[cur] || ''}" alt="${cur}" title="${Sim.MGUNS[cur].name}">`;
+  $('mgList').innerHTML = Object.entries(Sim.MGUNS).map(([k, b]) => {
+    const st = Sim.mgStats(k, lv), own = mgOwned(k, type), on = k === cur;
+    const mb = (label, v, max, txt) => `<div class="mb"><span>${label}</span><i><b style="width:${Math.min(100, v / max * 100)}%"></b></i><span>${txt ?? Math.round(v)}</span></div>`;
+    return `<div class="shc mgc ${on ? 'sel' : ''} ${own ? '' : 'locked'}" data-mg="${k}">${on ? '<span class="no">장착 중</span>' : ''}
+      <b>${b.name}</b> ${b.cal} · ${NATION[b.nation]}
+      <img src="${mgImgs[k] || ''}" alt="${b.name}">
+      <div class="bars">${mb('초당 피해', st.dmg * st.rate, 18, (st.dmg * st.rate).toFixed(1))}${mb('발사 속도', st.rate * 60, 1300, Math.round(st.rate * 60) + '/분')}${mb('사거리', st.range, 220, Math.round(st.range) + 'm')}${mb('정확도', 2.2 - st.spread, 2.2, (2.2 - st.spread).toFixed(1))}</div>
+      <div class="chips">${b.wound >= 0.02 ? '<span>전차장 저격↑</span>' : ''}${b.rate >= 14 ? '<span>빠른 연사</span>' : ''}${b.spread <= 1 ? '<span>정확함</span>' : ''}</div>
+      ${on ? '' : own ? '<button class="buy" data-act="equip">장착</button>' : `<button class="buy" data-act="buy" ${prog.credits < b.cost ? 'disabled' : ''}>${b.cost.toLocaleString()} 크레딧에 구매</button>`}</div>`;
+  }).join('');
+}
+
 function shootShells() {
   const sc = new THREE.Scene();
   sc.background = new THREE.Color(0x1a1915);
@@ -1342,7 +1432,7 @@ const effFront = d => Math.round(d.armor.front / Math.cos(D(d.armor.slope || 0))
 const pips = n => `<span class="pips">${Array.from({ length: Sim.UPG_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 function buildMenu() {
   $('tankList').innerHTML = Object.entries(Sim.TANKS).map(([id, d]) => `
-    <div class="card" data-id="${id}"><img alt="${d.name}"><div><b>${d.name}</b><br><span class="role">${NATION[d.nation]} · ${d.role}</span><br><span class="lv">업그레이드 <b data-lv="${id}"></b> / 25</span></div></div>`).join('');
+    <div class="card" data-id="${id}"><img alt="${d.name}"><div><b>${d.name}</b><br><span class="role">${NATION[d.nation]} · ${d.role}</span><br><span class="lv">업그레이드 <b data-lv="${id}"></b> / 30</span></div></div>`).join('');
   $('mapList').innerHTML = Object.values(MAPS).map(m => `<button data-id="${m.id}" title="${m.desc}">${m.name}</button>`).join('');
   $('diffList').innerHTML = Object.entries(DIFF_KR).map(([k, v]) => `<button data-id="${k}">${v}</button>`).join('');
   // 카드 썸네일: 격납고 장면으로 한 장씩 촬영
@@ -1352,6 +1442,7 @@ function buildMenu() {
     document.querySelector(`.card[data-id="${id}"] img`).src = pv.r.domElement.toDataURL('image/jpeg', 0.85);
   }
   shootShells();
+  shootMgs();
   const sync = () => {
     document.querySelectorAll('#tankList .card').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.tank));
     document.querySelectorAll('#mapList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.map));
@@ -1360,7 +1451,8 @@ function buildMenu() {
     $('credits').textContent = prog.credits.toLocaleString(); $('xp').textContent = prog.xp.toLocaleString();
     const id = settings.tank, b = Sim.TANKS[id], u = upgOf(id), c = Sim.applyUpgrades(b, u);
     setPreview(id);
-    netSend({ t: 'tank', tank: id, upg: u, shells: loadoutOf() });
+    netSend({ t: 'tank', tank: id, upg: u, shells: loadoutOf(), mg: mgOf(id) });
+    renderMgs();
     renderShells();
     // 능력치 막대: 회색 = 기본, 금색 = 업그레이드로 늘어난 부분
     const bar = (label, bv, cv, max, unit, lowerBetter, digits = 0) => {
@@ -1404,6 +1496,18 @@ function buildMenu() {
     shellSlot = other;                     // 다음 클릭은 다른 칸으로
     sync();
   };
+  // 기관총 화면: 구매(전 전차 공용으로 보유) 후 이 전차에 장착
+  $('mgList').onclick = e => {
+    const btn = e.target.closest('button'), card = e.target.closest('.mgc'); if (!btn || !card) return;
+    const k = card.dataset.mg, b = Sim.MGUNS[k];
+    if (btn.dataset.act === 'buy') { if (prog.credits < b.cost) return; prog.credits -= b.cost; (prog.mgOwned ||= []).push(k); }
+    (prog.mg ||= {})[settings.tank] = k; saveProg(); sync();
+  };
+  const openMg = v => { $('mgModal').classList.toggle('hidden', !v); if (v) renderMgs(); };
+  $('mgBtn').onclick = () => openMg(true);
+  $('mgDone').onclick = () => openMg(false);
+  $('mgModal').onclick = e => { if (e.target.id === 'mgModal') openMg(false); };
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !$('mgModal').classList.contains('hidden')) openMg(false); });
   const openShells = v => { $('shellModal').classList.toggle('hidden', !v); if (v) { shellSlot = 0; renderShells(); } };
   $('shellBtn').onclick = () => openShells(true);
   $('shellDone').onclick = () => openShells(false);
@@ -1457,6 +1561,7 @@ renderer.setAnimationLoop(() => {
     updateParts(sdt);
     updateDebris(sdt);
     updateRings(sdt);
+    updateMgTracers(sdt);
     if (world && (wreckT -= sdt) < 0) { wreckT = 0.35; for (const w of world.wrecks) emit(new THREE.Vector3(w.x, w.y, w.z).add(rv(1)), { color: 0x3a3632, size: 1.5, grow: 2.5, life: 7, opacity: 0.35, vel: new THREE.Vector3(0.6, 2.2, 0.3), drag: 0.7 }); }
     updateHUD(dt, focus);
     renderer.render(scene, camera);

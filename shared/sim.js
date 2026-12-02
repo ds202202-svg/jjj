@@ -88,7 +88,24 @@ const UPGRADES = {
   gun:    { name: '주포 개량',     desc: '관통력 +4%, 탄속 +2% (단계당)' },
   reload: { name: '장전수 훈련',   desc: '재장전 시간 -4% (단계당)' },
   turret: { name: '포탑 구동장치', desc: '포탑 선회 +8%, 차체 선회 +4% (단계당)' },
+  mgun:   { name: '기관총 개량',   desc: '기관총 피해 +10%, 정확도 +10%, 사거리 +5% (단계당)' },
 };
+
+// ── 전차장 기관총 (가까이 온 적에게 자동 점사) ──
+// dmg: 한 발 피해, rate: 초당 발수, range: 사거리(m), spread: 산포(°), wound: 명중 시 상대 전차장 부상 확률, cost: 구매 가격
+const MGUNS = {
+  m1919: { name: 'M1919A4', cal: '.30구경 (7.62mm)', nation: 'us', dmg: 0.8, rate: 8,  range: 140, spread: 1.2, wound: 0.010, cost: 1500 },
+  m2:    { name: 'M2 브라우닝', cal: '.50구경 (12.7mm)', nation: 'us', dmg: 2.0, rate: 8,  range: 190, spread: 1.0, wound: 0.022, cost: 4000 },
+  mg34:  { name: 'MG34',     cal: '7.92mm',            nation: 'de', dmg: 0.8, rate: 14, range: 150, spread: 1.4, wound: 0.010, cost: 1500 },
+  mg42:  { name: 'MG42',     cal: '7.92mm',            nation: 'de', dmg: 0.7, rate: 20, range: 150, spread: 1.9, wound: 0.010, cost: 3500 },
+  dt:    { name: 'DT',       cal: '7.62mm',            nation: 'su', dmg: 0.9, rate: 10, range: 130, spread: 1.3, wound: 0.011, cost: 1500 },
+  bren:  { name: '브렌',     cal: '.303구경 (7.7mm)',  nation: 'uk', dmg: 1.0, rate: 8,  range: 160, spread: 0.9, wound: 0.012, cost: 1500 },
+};
+const MG_DEFAULT = { us: 'm2', su: 'dt', de: 'mg34', uk: 'bren' };   // 국적 기본 장비 (무료)
+function mgStats(type, level) {
+  const b = MGUNS[type], L = Math.max(0, Math.min(5, Math.floor(level || 0)));
+  return { type, dmg: b.dmg * (1 + 0.1 * L), rate: b.rate, range: b.range * (1 + 0.05 * L), spread: b.spread * (1 - 0.1 * L), wound: b.wound };
+}
 const UPG_MAX = 5, UPG_COST = [1000, 2000, 3500, 5500, 8000];
 // 업그레이드를 반영한 전차 수치 (원본은 건드리지 않음)
 function applyUpgrades(base, upg) {
@@ -376,6 +393,7 @@ function makeTank(game, id, slot, index) {
     x: sp[0], z: sp[1], y: 0, yaw: sp[2], v: 0, ty: 0, gp: 0, up: V(0, 1, 0), vel: V(),
     vx: 0, vz: 0, w: 0, sp: 0, spv: 0, sr: 0, srv: 0,   // 평면 속도, 선회 각속도, 서스펜션 피치·롤과 그 속도
     hp: d.hp, alive: true, reload: 0, shell: loadout[0], loadout, ammo, fire: 0, track: 0, ammoRack: false,
+    mg: mgStats(MGUNS[slot.mg] ? slot.mg : MG_DEFAULT[d.nation], slot.upg && slot.upg.mgun), mgs: { cd: 0, burst: 0, pause: 0, target: null }, mgDown: 0,
     mod: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), modT: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), revealed: 0, lastBy: null,
     input: { throttle: 0, turn: 0, brake: false, aim: null, fire: false, shell: null },
     stats: { shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, kills: 0, used: Object.fromEntries(SHELL_ORDER.map(k => [k, 0])), longest: 0 },
@@ -610,6 +628,7 @@ function stepTank(game, t) {
   inp.shell = null;
   moveTank(game, t);
   if (inp.fire) tryFire(game, t);
+  if (game.state === 'battle') stepMG(game, t);
 }
 
 // 이동·포탑 회전만 (클라이언트 예측에서도 같은 함수 사용)
@@ -725,6 +744,44 @@ function moveTank(game, t) {
     t.ty = wrap(t.ty + clamp(wrap(wantYaw - t.ty), -rate, rate));
     t.gp = approach(t.gp, wantPitch, 20 * DEG * DT);
   }
+}
+
+// ── 기관총: 전차장이 사거리 안의 보이는 적에게 자동 점사 ──
+function mgPos(t) {
+  const F = frame(t), d = t.d;
+  return toWorld(F, V(0, 0.5 + d.hull[1] + d.tur[1] + 0.55, d.tur[3]));
+}
+function stepMG(game, t) {
+  if (t.mgDown > 0) { t.mgDown -= DT; return; }                       // 전차장 부상: 잠시 사격 불가
+  const mg = t.mg, ms = t.mgs;
+  if (game.tick % 10 === t.id % 10) {                                  // 표적 고르기 (6번/초)
+    const from = mgPos(t), vis = game.visible[t.team];
+    let best = null, bd = mg.range;
+    for (const e of game.tanks) {
+      if (!e.alive || e.team === t.team || !vis.has(e.id)) continue;
+      const dd = Math.hypot(e.x - t.x, e.z - t.z);
+      if (dd < bd && los(game, from, center(e))) { bd = dd; best = e; }
+    }
+    ms.target = best ? best.id : null;
+  }
+  if (ms.target == null) { ms.burst = 0; return; }
+  if (ms.pause > 0) { ms.pause -= DT; return; }
+  ms.burst += DT; ms.cd -= DT;
+  if (ms.burst > 1.5) { ms.burst = 0; ms.pause = 0.8 + game.rand() * 0.8; return; }   // 점사 후 잠깐 멈춤
+  while (ms.cd <= 0) { ms.cd += 1 / mg.rate; mgRound(game, t, game.tanks[ms.target]); }
+}
+function mgRound(game, t, e) {
+  const from = mgPos(t), aim = center(e), sp = Math.tan(t.mg.spread * DEG);
+  const d0 = norm(sub(aim, from)), dir = norm(add(d0, V((game.rand() * 2 - 1) * sp, (game.rand() * 2 - 1) * sp * 0.6, (game.rand() * 2 - 1) * sp)));
+  const L = t.mg.range * 1.2, h = hitSegment(game, from, dir, L, t.id);
+  const ev = { type: 'mg', tank: t.id, to: add(from, mul(dir, h ? h.t : L)), hit: h ? h.kind : null };
+  if (h && h.kind === 'tank' && h.tank.alive && h.tank.team !== t.team) {
+    ev.target = h.tank.id;
+    h.tank.lastBy = t.id;
+    damage(game, h.tank, t.mg.dmg, t);
+    if (h.tank.alive && h.tank.mgDown <= 0 && game.rand() < t.mg.wound) { h.tank.mgDown = 10; ev.wound = h.tank.id; }  // 상대 전차장 부상
+  }
+  game.events.push(ev);
 }
 
 // ── 발견 (팀 공유 시야) ──
@@ -897,7 +954,7 @@ function step(game) {
 }
 
 const Sim = {
-  DT, G, PROPS, TANKS, SHELLS, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
+  DT, G, PROPS, TANKS, SHELLS, MGUNS, MG_DEFAULT, mgStats, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
   createGame, step, moveTank, makeAI, peekShell, shellVel, frame, gun, boxes, raycast, predictImpact, los, eye, center, updateSpotting, tankRadius,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;

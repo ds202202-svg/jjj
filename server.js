@@ -103,12 +103,12 @@ function onMessage(c, m) {
   if (m.t === 'join' && !c.joined) {
     if (room.game) return c.send({ t: 'error', msg: '경기가 진행 중입니다. 끝난 뒤 접속하세요.' });
     if (room.players.length >= TEAM_SIZE * 2) return c.send({ t: 'error', msg: '방이 가득 찼습니다 (최대 10명).' });
-    c.joined = true; c.name = cleanName(m.name); c.tank = Sim.TANKS[m.tank] ? m.tank : 'sherman'; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells);
+    c.joined = true; c.name = cleanName(m.name); c.tank = Sim.TANKS[m.tank] ? m.tank : 'sherman'; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null;
     room.players.push(c);
     if (!room.hostId) room.hostId = c.pid;
     assignTeams(); broadcastLobby();
   } else if (m.t === 'tank' && c.joined && !room.game && Sim.TANKS[m.tank]) {
-    c.tank = m.tank; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); broadcastLobby();
+    c.tank = m.tank; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null; broadcastLobby();
   } else if (m.t === 'start' && c.pid === room.hostId && !room.game) {
     if (Sim.DIFF[m.diff]) room.diff = m.diff;
     startMatch();
@@ -157,7 +157,7 @@ function startMatch() {
     for (let i = 0; i < TEAM_SIZE; i++) {
       const p = humans[i];
       if (p) room.slotOf.set(p.pid, slots.length);
-      slots.push(p ? { name: p.name, team, tank: p.tank, ai: false, upg: p.upg, shells: p.shells }
+      slots.push(p ? { name: p.name, team, tank: p.tank, ai: false, upg: p.upg, shells: p.shells, mg: p.mg }
         : { name: `${team === 'A' ? '알파' : '브라보'} AI ${i + 1}`, team, tank: types[Math.floor(Math.random() * types.length)], ai: true, difficulty: room.diff });
     }
   }
@@ -173,7 +173,7 @@ function packTank(t) {
   return [t.id, r2(t.x), r2(t.y), r2(t.z), r3(t.yaw), r2(t.v), r3(t.ty), r3(t.gp), r3(t.up.x), r3(t.up.y), r3(t.up.z),
     Math.ceil(t.hp), t.alive ? 1 : 0, r2(Math.max(0, t.reload)), Sim.SHELL_ORDER.indexOf(t.shell), r2(Math.max(0, t.fire)), r2(Math.max(0, t.track)), r2(t.vel.x), r2(t.vel.z),
     r3(t.vx), r3(t.vz), r3(t.w), r3(t.sp), r3(t.spv), r3(t.sr), r3(t.srv),
-    Sim.MOD_KEYS.reduce((m, k, i) => m + t.mod[k] * 3 ** i, 0)];  // [26] 부품 상태 (3진수)  // [19~25] 물리 상태 (클라이언트 예측 재조정용)
+    Sim.MOD_KEYS.reduce((m, k, i) => m + t.mod[k] * 3 ** i, 0), t.mgDown > 0 ? 1 : 0];  // [27] 전차장 부상  // [26] 부품 상태 (3진수)  // [19~25] 물리 상태 (클라이언트 예측 재조정용)
 }
 
 function serverStep() {
