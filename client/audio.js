@@ -1,4 +1,4 @@
-// 사운드 (음원 파일 없이 Web Audio로 합성). 클래식 스크립트: window.GameAudio
+// 사운드: 녹음 품질 효과음(client/sounds.js, ElevenLabs로 생성) + 없는 소리는 Web Audio 합성. 클래식 스크립트: window.GameAudio
 // 처음 시작할 때 OfflineAudioContext로 소리를 미리 "녹음"해 두고(여러 층을 겹친 고품질 합성), 전투 중에는 그 버퍼를 재생한다.
 // 거리 효과: 멀수록 작게(거리 감쇠), 둔탁하게(저역 통과), 늦게(음속 343m/s), 울림 많게(잔향), 방향은 좌우 패닝.
 (function (root) {
@@ -172,8 +172,21 @@ const RECIPES = {
 };
 // 같은 소리도 여러 벌 만들어 번갈아 재생 (덜 기계적)
 const VARIANTS = { cannonBig: 3, cannonSmall: 3, explosion: 3, groundHE: 2, ground: 3, hitPen: 3, hitBlock: 3, ricochet: 3, mgLight: 4, mgHeavy: 3, bulletMetal: 3, bulletDirt: 2, crash: 2, reload: 1, click: 1 };
+async function decodeFiles() {
+  const F = root.SOUND_FILES || {};
+  await Promise.all(Object.entries(F).map(async ([name, b64]) => {
+    try {
+      const bin = atob(b64), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      BUF[name] = [await ctx.decodeAudioData(u.buffer)];
+    } catch (e) { console.warn('음원 디코딩 실패', name, e); }
+  }));
+}
 async function buildAll() {
+  await decodeFiles();
+  startWind(); if (battleOn) wind.gain.value = BUF.ambience ? 0.35 : 0.06;
   for (const [name, [sec, fn]] of Object.entries(RECIPES)) {
+    if (BUF[name]) continue;   // 녹음 음원이 있으면 합성 안 함
     BUF[name] = [];
     for (let i = 0; i < (VARIANTS[name] || 1); i++) BUF[name].push(await render(sec, fn));
   }
@@ -198,42 +211,50 @@ function init() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   building = buildAll().catch(e => console.warn('소리 만들기 실패', e));
-  startWind();
   return true;
 }
 const now = () => ctx.currentTime;
 
 // 버퍼 하나를 3D 위치에서 재생
-function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800, wet = 1, bright = 450, noDelay = false } = {}) {
+function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800, wet = 1, bright = 450, noDelay = false, floor = 0.05 } = {}) {
   const list = BUF[name]; if (!list || !list.length) return;
   const d = pos ? Math.hypot(pos.x - lis.x, pos.y - lis.y, pos.z - lis.z) : 0;
   if (d > max) return;
   const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
   src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
-  const g = ctx.createGain(); g.gain.value = gain;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(450, 20000 * Math.exp(-d / bright));   // 멀수록 둔탁
+  // 거리 감쇠: ref 안은 그대로, 밖은 완만하게, 최저 크기(floor) 보장 → 멀리서 터져도 들림
+  const att = d <= ref ? 1 : Math.max(floor, 1 / (1 + roll * (d - ref) / ref * 0.6));
+  const g = ctx.createGain(); g.gain.value = gain * att;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1200, 20000 * Math.exp(-d / bright));   // 멀수록 둔탁
   src.connect(g); g.connect(lp);
   let out = lp;
   if (pos) {
-    const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; p.maxDistance = 10000;
+    const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;   // 패너는 좌우 방향만
     p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z;
     lp.connect(p); out = p;
   }
   out.connect(master);
   const send = ctx.createGain(); send.gain.value = Math.min(1, 0.12 + d / 500) * wet; out.connect(send); send.connect(revIn);
-  src.start(now() + 0.005 + (noDelay ? 0 : Math.min(2.5, d / SPEED_OF_SOUND)));
+  src.start(now() + 0.005 + (noDelay ? 0 : Math.min(0.6, d / SPEED_OF_SOUND * 0.5)));   // 음속 지연 (길면 고장처럼 느껴져 줄임)
+  return { src, g };
 }
 
 // 게임 이벤트 → 소리
+const mgSrc = new Map();   // 전차별 기관총 소리 (사격이 멈추면 끔)
+function stopIdleMg() { const T = now(); for (const [id, m] of mgSrc) if (T - m.last > 0.25) { m.g.gain.setTargetAtTime(0, T, 0.04); m.src.stop(T + 0.3); mgSrc.delete(id); } }
 const S = {
   cannon(pos, cal = 76, mine = false) {
-    play(cal >= 85 ? 'cannonBig' : 'cannonSmall', pos, { gain: mine ? 1.0 : 1.3, ref: 30, roll: 0.85, rate: 76 / cal * (cal >= 85 ? 1.05 : 1), bright: 600 });
-    if (mine) setTimeout(() => play('reload', null, { gain: 0.25, rate: 1.4, wet: 0.1, noDelay: true }), 400);   // 탄피 배출음 느낌
+    play(cal >= 85 ? 'cannonBig' : 'cannonSmall', pos, { gain: mine ? 1.0 : 1.2, ref: 30, roll: 0.8, rate: Math.min(1.15, Math.max(0.85, 76 / cal)), bright: 700, floor: 0.18 });
   },
-  explosion(pos, scale = 1) { play('explosion', pos, { gain: 1.4 * scale, ref: 35, roll: 0.8, rate: scale > 1.2 ? 0.85 : scale < 0.7 ? 1.2 : 1, bright: 700 }); },
-  hit(pos, kind) { play(kind === 'ricochet' ? 'ricochet' : kind === 'blocked' ? 'hitBlock' : 'hitPen', pos, { gain: 1.2, ref: 22, bright: 450 }); },
-  ground(pos, he) { play(he ? 'groundHE' : 'ground', pos, { gain: he ? 1.3 : 0.9, ref: he ? 28 : 15, bright: 450 }); },
-  mg(pos, type) { play(type === 'm2' ? 'mgHeavy' : 'mgLight', pos, { gain: type === 'm2' ? 0.75 : 0.6, ref: 14, roll: 1.2, max: 900, rate: type === 'mg42' ? 1.1 : type === 'dt' ? 0.95 : 1, wet: 0.7, bright: 350 }); },
+  explosion(pos, scale = 1) { play(scale < 0.7 ? 'groundHE' : 'explosion', pos, { gain: 1.3 * Math.max(0.7, scale), ref: 40, roll: 0.7, rate: scale > 1.2 ? 0.9 : 1, bright: 800, floor: 0.25 }); },
+  hit(pos, kind) { play(kind === 'ricochet' ? 'ricochet' : kind === 'blocked' ? 'hitBlock' : 'hitPen', pos, { gain: 1.2, ref: 25, bright: 600, floor: 0.1 }); },
+  ground(pos, he) { play(he ? 'groundHE' : 'ground', pos, { gain: he ? 1.2 : 0.8, ref: he ? 30 : 18, bright: 600, floor: he ? 0.15 : 0.05 }); },
+  mg(pos, type, id = 0) {   // 녹음된 연사음 하나를 사격하는 동안 이어 재생
+    const m = mgSrc.get(id), T = now();
+    if (m && T < m.end) { m.last = T; return; }
+    const r = play(type === 'm2' ? 'mgHeavy' : 'mgLight', pos, { gain: type === 'm2' ? 0.8 : 0.65, ref: 18, max: 900, rate: type === 'mg42' ? 1.1 : type === 'dt' ? 0.93 : 1, wet: 0.7, bright: 450, floor: 0.06 });
+    if (r) mgSrc.set(id, { ...r, last: T, end: T + r.src.buffer.duration / r.src.playbackRate.value - 0.15 });
+  },
   bulletHit(pos, metal) { play(metal ? 'bulletMetal' : 'bulletDirt', pos, { gain: 0.35, ref: 6, roll: 1.4, max: 300, wet: 0.3 }); },
   crash(pos) { play('crash', pos, { gain: 0.7, ref: 12, max: 500 }); },
   reload() { play('reload', null, { gain: 0.45, wet: 0.15, noDelay: true }); },
@@ -242,42 +263,25 @@ const S = {
 
 // ── 엔진·궤도 연속음 (전차마다 하나, 가까운 전차만) ──
 const engines = new Map();
+function loopSrc(name) {
+  const s = ctx.createBufferSource(), b = BUF[name][0];
+  s.buffer = b; s.loop = true; s.loopStart = 0.05; s.loopEnd = b.duration - 0.05;   // mp3 앞뒤 빈틈 건너뜀
+  s.start(now(), 0.05 + Math.random() * (b.duration - 0.2)); return s;
+}
 function makeEngine(heavy) {
   const out = ctx.createGain(); out.gain.value = 0;
-  const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 10; p.rolloffFactor = 1.1;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3000;
-  const sh = ctx.createWaveShaper(); { const n = 1024, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.tanh(x * 3); } sh.curve = cv; }
-  out.connect(sh); sh.connect(lp); lp.connect(p); p.connect(master);
-  const send = ctx.createGain(); send.gain.value = 0.12; p.connect(send); send.connect(revIn);
-  // 엔진: 낮은 톱니파 2개 + 맥동(실린더 폭발 느낌) + 거친 잡음
-  const o1 = ctx.createOscillator(); o1.type = 'sawtooth';
-  const o2 = ctx.createOscillator(); o2.type = 'sawtooth';
-  const og = ctx.createGain(); og.gain.value = 0.22; const o2g = ctx.createGain(); o2g.gain.value = 0.14;
-  const ef = ctx.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 380; ef.Q.value = 3;
-  const puls = ctx.createGain(); puls.gain.value = 0.7;
-  const plfo = ctx.createOscillator(); plfo.type = 'sine'; plfo.frequency.value = 12; const plg = ctx.createGain(); plg.gain.value = 0.3; plfo.connect(plg); plg.connect(puls.gain);
-  o1.connect(og); o2.connect(o2g); og.connect(ef); o2g.connect(ef); ef.connect(puls); puls.connect(out);
-  const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
-  const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 220; const ng = ctx.createGain(); ng.gain.value = 0.35;
-  n.connect(nf); nf.connect(ng); ng.connect(out);
-  // 궤도: 금속 판이 부딪히는 덜컹 (잡음을 빠르게 여닫음, 속도에 비례)
-  const tn = ctx.createBufferSource(); tn.buffer = noiseBuf; tn.loop = true;
-  const tf = ctx.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 1400; tf.Q.value = 2;
-  const am = ctx.createGain(); am.gain.value = 0;
-  const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 5; const lfoG = ctx.createGain(); lfoG.gain.value = 0.5;
-  lfo.connect(lfoG); lfoG.connect(am.gain);
-  const tg = ctx.createGain(); tg.gain.value = 0;
-  tn.connect(tf); tf.connect(am); am.connect(tg); tg.connect(out);
-  // 궤도 삐걱임 (높은 금속 마찰음)
-  const sq = ctx.createOscillator(); sq.type = 'triangle'; sq.frequency.value = 1800; const sqg = ctx.createGain(); sqg.gain.value = 0;
-  const sqlfo = ctx.createOscillator(); sqlfo.frequency.value = 0.7; const sqlg = ctx.createGain(); sqlg.gain.value = 300; sqlfo.connect(sqlg); sqlg.connect(sq.frequency);
-  sq.connect(sqg); sqg.connect(out);
-  const base = heavy ? 24 : 32;
-  for (const s of [o1, o2, n, tn, lfo, plfo, sq, sqlfo]) s.start(now(), s === n || s === tn ? Math.random() : 0);
-  return { out, p, lp, o1, o2, ef, tg, lfo, plfo, sqg, base, nodes: [o1, o2, n, tn, lfo, plfo, sq, sqlfo] };
+  const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 1; p.rolloffFactor = 0;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 12000;
+  out.connect(lp); lp.connect(p); p.connect(master);
+  const send = ctx.createGain(); send.gain.value = 0.1; p.connect(send); send.connect(revIn);
+  const eng = loopSrc('engine'), eg = ctx.createGain(); eng.connect(eg); eg.connect(out);
+  const trk = loopSrc('tracks'), tg = ctx.createGain(); tg.gain.value = 0; trk.connect(tg); tg.connect(out);
+  return { out, p, lp, eng, eg, trk, tg, base: heavy ? 0.85 : 1, nodes: [eng, trk] };
 }
 function updateEngines(tanks, myId) {
   if (!ctx || ctx.state !== 'running') return;
+  stopIdleMg();
+  if (!BUF.engine || !BUF.tracks) return;
   const seen = new Set();
   for (const t of tanks) {
     const d = Math.hypot(t.x - lis.x, t.z - lis.z);
@@ -286,13 +290,13 @@ function updateEngines(tanks, myId) {
     let e = engines.get(t.id);
     if (!e) { e = makeEngine(t.d.mass > 40); engines.set(t.id, e); }
     const sp = Math.min(1, Math.abs(t.v) / (t.d.speed / 3.6)), thr = Math.abs(t.input.throttle || 0), T = now() + 0.03;
-    const rpm = e.base * (1 + sp * 0.9 + thr * 0.3) * (t.mod && t.mod.engine ? 0.8 : 1);
-    e.o1.frequency.setTargetAtTime(rpm, T, 0.15); e.o2.frequency.setTargetAtTime(rpm * 1.51, T, 0.15); e.plfo.frequency.setTargetAtTime(rpm / 2.5, T, 0.15);
-    e.ef.frequency.setTargetAtTime(260 + sp * 600 + thr * 300, T, 0.2);
-    e.tg.gain.setTargetAtTime(sp * 0.45, T, 0.15); e.lfo.frequency.setTargetAtTime(2 + Math.abs(t.v) * 1.8, T, 0.15);
-    e.sqg.gain.setTargetAtTime(sp * 0.02, T, 0.3);
-    e.out.gain.setTargetAtTime((t.id === myId ? 0.5 : 0.75) * (0.5 + sp * 0.5 + thr * 0.15), T, 0.2);
-    e.lp.frequency.setTargetAtTime(Math.max(400, 12000 * Math.exp(-d / 180)), T, 0.2);
+    e.eng.playbackRate.setTargetAtTime(e.base * (0.85 + sp * 0.45 + thr * 0.15) * (t.mod && t.mod.engine ? 0.85 : 1), T, 0.2);
+    e.eg.gain.setTargetAtTime(0.6 + thr * 0.3 + sp * 0.2, T, 0.2);
+    e.trk.playbackRate.setTargetAtTime(0.6 + sp * 0.6, T, 0.15);
+    e.tg.gain.setTargetAtTime(Math.min(1, sp * 1.6) * 0.8, T, 0.15);
+    const att = d <= 12 ? 1 : Math.max(0.03, 1 / (1 + (d - 12) / 12 * 0.8));
+    e.out.gain.setTargetAtTime((t.id === myId ? 0.45 : 0.8) * att, T, 0.2);
+    e.lp.frequency.setTargetAtTime(Math.max(800, 14000 * Math.exp(-d / 180)), T, 0.2);
     e.p.positionX.setTargetAtTime(t.x, T, 0.05); e.p.positionY.setTargetAtTime(t.y + 1.5, T, 0.05); e.p.positionZ.setTargetAtTime(t.z, T, 0.05);
   }
   for (const [id, e] of engines) if (!seen.has(id)) stopEngine(id, e);
@@ -304,15 +308,13 @@ function stopEngine(id, e) {
 }
 
 // 바람 (배경음)
-let wind = null;
+let wind = null, battleOn = false;
 function startWind() {
+  const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+  if (BUF.ambience) { loopSrc('ambience').connect(g); wind = g; return; }
   const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.6;
-  const g = ctx.createGain(); g.gain.value = 0;
-  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = ctx.createGain(); lg.gain.value = 0.04;
-  lfo.connect(lg); lg.connect(g.gain);
-  n.connect(f); f.connect(g); g.connect(master); n.start(); lfo.start();
-  wind = g;
+  n.connect(f); f.connect(g); n.start(); wind = g;
 }
 
 root.GameAudio = {
@@ -331,7 +333,7 @@ root.GameAudio = {
     else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   },
   engines: updateEngines,
-  battle(on) { if (wind) wind.gain.setTargetAtTime(on ? 0.06 : 0, now(), 0.5); if (!on && ctx) for (const [id, e] of engines) stopEngine(id, e); },
+  battle(on) { battleOn = on; if (wind) wind.gain.setTargetAtTime(on ? (BUF.ambience ? 0.35 : 0.06) : 0, now(), 0.5); if (!on && ctx) for (const [id, e] of engines) stopEngine(id, e); },
   muffle(on) { if (muffle) muffle.frequency.setTargetAtTime(on ? 700 : 20000, now(), 0.08); },
   setVolume(v) { vol = v; if (master) master.gain.setTargetAtTime(muted ? 0 : vol, now(), 0.05); },
   toggleMute() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : vol, now(), 0.05); return muted; },
@@ -343,7 +345,7 @@ root.GameAudio = {
     const at = (ms, f) => setTimeout(f, ms);
     at(0, () => S.cannon({ x: 25, y: 0, z: 10 }, 88));
     at(1500, () => S.explosion({ x: -60, y: 0, z: 40 }, 1.2));
-    at(3200, () => { for (let i = 0; i < 14; i++) setTimeout(() => S.mg({ x: 15, y: 0, z: -10 }, 'mg42'), i * 55); });
+    at(3200, () => { for (let i = 0; i < 20; i++) setTimeout(() => { S.mg({ x: 15, y: 0, z: -10 }, 'mg42', 'test'); stopIdleMg(); }, i * 55); });
     at(4600, () => S.hit({ x: 20, y: 0, z: 5 }, 'ricochet'));
     at(5600, () => S.hit({ x: 20, y: 0, z: 5 }, 'pen'));
   },

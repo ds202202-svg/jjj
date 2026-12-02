@@ -331,6 +331,7 @@
 <script src="client/models.js"></script>
 <script src="client/world.js"></script>
 <script src="client/hangar.js"></script>
+<script src="client/sounds.js"></script>
 <script src="client/audio.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -1020,7 +1021,7 @@ function handleEvents() {
       m.mgAim = { to, t: performance.now() };
       if (m.mgMuzzle) {
         const mz = m.mgMuzzle.getWorldPosition(new THREE.Vector3());
-        GameAudio.play('mg', mz, game.tanks[e.tank].mg.type);
+        GameAudio.play('mg', mz, game.tanks[e.tank].mg.type, e.tank);
         if (e.hit && (m.mgN || 0) % 2 === 0) GameAudio.play('bulletHit', e.to, e.hit === 'tank');
         emit(mz, { color: 0xffd080, add: true, size: 0.35 + Math.random() * 0.2, life: 0.05 });
         if ((m.mgN = (m.mgN || 0) + 1) % 3 === 0) mgTracers.push({ from: mz, to, t: 0, dur: mz.distanceTo(to) / 800 });   // 3발마다 예광탄
