@@ -3189,7 +3189,8 @@ function loadProg() {
 }
 const prog = loadProg();
 const saveProg = () => { try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch {} };
-const upgOf = type => (prog.upg[type] ||= Object.fromEntries(Object.keys(Sim.UPGRADES).map(k => [k, 0])));
+// 이전 버전 저장 데이터에 없는 항목(새로 생긴 업그레이드)은 0단계로 채움
+const upgOf = type => { const u = (prog.upg[type] ||= {}); for (const k of Object.keys(Sim.UPGRADES)) if (!Number.isInteger(u[k])) u[k] = 0; return u; };
 const mgOf = type => { const m = prog.mg && prog.mg[type]; return Sim.MGUNS[m] && mgOwned(m, type) ? m : Sim.MG_DEFAULT[Sim.TANKS[type].nation]; };
 const mgOwned = (m, type) => m === Sim.MG_DEFAULT[Sim.TANKS[type].nation] || (prog.mgOwned || []).includes(m);
 const loadoutOf = () => (Sim.cleanLoadout(prog.shells) || (prog.shells = ['AP', 'APCR']));
