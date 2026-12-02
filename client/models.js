@@ -261,9 +261,9 @@ const SPECS = {
       add(new T.SphereGeometry(0.13, 12, 10), m.paint, c.root, -0.5, 1.25, 2.62); c.mg(c.root, -0.5, 1.26, 2.72, 0.45);
       c.light(0.95, 1.2, 2.82);
       for (const s of [1, -1]) {
-        for (const z of [-0.6, -1.6]) { add(cylZ(0.2, 0.8, 14), m.paint, c.root, s * 1.52, 1.2, z); add(cylZ(0.205, 0.05, 14), m.metal, c.root, s * 1.52, 1.2, z + 0.25); } // 외부 연료통
+        c.withTag('stowage', () => { for (const z of [-0.6, -1.6]) { add(cylZ(0.2, 0.8, 14), m.paint, c.root, s * 1.52, 1.2, z); add(cylZ(0.205, 0.05, 14), m.metal, c.root, s * 1.52, 1.2, z + 0.25); } }); // 외부 연료통
         add(cylZ(0.015, 1.2, 4), m.metal, c.root, s * 1.42, 1.5, 0.8);
-        const lk = add(box(0.05, 0.4, 0.9), m.link, c.root, s * 1.44, 1.3, 1.6); lk.rotation.z = s * 0.5;
+        c.withTag('stowage', () => { const lk = add(box(0.05, 0.4, 0.9), m.link, c.root, s * 1.44, 1.3, 1.6); lk.rotation.z = s * 0.5; });
         add(cylZ(0.09, 0.4, 10), m.metal, c.root, s * 0.6, 1.1, -3.0).rotation.x = 0.6;     // 배기관
       }
       add(cylZ(0.32, 0.06, 20), m.paint, c.root, 0, 1.25, -2.84).rotation.x = -0.35;        // 후면 정비구
@@ -347,7 +347,7 @@ const SPECS = {
       c.periscope(c.root, 0.5, 1.72, 2.5);
       for (const s of [1, -1]) {
         c.hatch(c.root, s * 0.6, 1.71, 2.0, 0.27);
-        for (let k = 0; k < 6; k++) if (!(s < 0 && k === 3)) add(box(0.04, 0.5, 0.95), m.paint, c.root, s * 1.69, 0.95, 2.45 - k * 1.0); // 측면 장갑 스커트
+        c.withTag('skirt', () => { for (let k = 0; k < 6; k++) if (!(s < 0 && k === 3)) add(box(0.04, 0.5, 0.95), m.paint, c.root, s * 1.69, 0.95, 2.45 - k * 1.0); }); // 측면 장갑 스커트
         add(cylY(0.09, 0.62, 10), m.metal, c.root, s * 0.4, 1.6, -3.18);
         add(rbox(0.6, 0.4, 0.3, 0.03), m.paint, c.root, s * 1.0, 1.35, -3.28);
         add(cylZ(0.03, 3.0, 6), m.wood, c.root, s * 1.35, 1.72, 0.2);
@@ -484,15 +484,17 @@ function commander(c, crew, x, y, z, nation, open = 1) {
   g.traverse(o => { o.userData.keep = true; });
   c.t.add(g); crew.push(g);
 }
-function antenna(c, parent, x, y, z, len) {
+function antenna(c, parent, x, y, z, len) { c.withTag('antenna', () => antenna0(c, parent, x, y, z, len)); }
+function antenna0(c, parent, x, y, z, len) {
   c.add(cylY(0.035, 0.12, 8), c.m.metal, parent, x, y + 0.06, z);
   const a = c.add(cylY(0.007, len, 4, 0.012).translate(0, len / 2, 0), c.m.metal, parent, x, y + 0.1, z); a.rotation.x = -0.08;
 }
 function jerry(c, parent, x, y, z, ry = 0) { const j = c.add(box(0.17, 0.46, 0.34), c.m.metal, parent, x, y + 0.23, z); j.rotation.y = ry; c.add(box(0.05, 0.05, 0.12), c.m.metal, parent, x, y + 0.48, z); }
 // 리벳·볼트 한 줄 (x 방향 면에 z를 따라)
-function bolts(c, parent, x, y, z0, z1, n, r = 0.03) { for (let i = 0; i < n; i++) { const b = c.add(cylX(r, 0.04, 6), c.m.paint, parent, x, y, z0 + (z1 - z0) * i / (n - 1)); } }
+function bolts(c, parent, x, y, z0, z1, n, r = 0.03) { c.withTag(null, () => { for (let i = 0; i < n; i++) { const b = c.add(cylX(r, 0.04, 6), c.m.paint, parent, x, y, z0 + (z1 - z0) * i / (n - 1)); } }); }
 // 궤도 흙받이 (궤도 위 얇은 판)
-function fender(c, z0, z1, y, droop = 0) {
+function fender(c, z0, z1, y, droop = 0) { c.withTag('fender', () => fender0(c, z0, z1, y, droop)); }
+function fender0(c, z0, z1, y, droop) {
   const g = c.spec.gear;
   for (const sx of [-1, 1]) {
     c.add(box(g.tw + 0.08, 0.03, z1 - z0), c.m.paint, c.root, sx * g.xc, y, (z0 + z1) / 2);
@@ -500,7 +502,8 @@ function fender(c, z0, z1, y, droop = 0) {
   }
 }
 // 용접선 (판 가장자리를 따라 가는 어두운 줄)
-function weld(c, x0, y0, z0, x1, y1, z1) {
+function weld(c, x0, y0, z0, x1, y1, z1) { c.withTag(null, () => weld0(c, x0, y0, z0, x1, y1, z1)); }
+function weld0(c, x0, y0, z0, x1, y1, z1) {
   const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0), m = c.add(cylZ(0.018, L, 4), c.m.metal, c.root, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   m.lookAt(m.position.clone().add(new T.Vector3(x1 - x0, y1 - y0, z1 - z0)));
 }
@@ -588,16 +591,20 @@ function build(THREE, utils, type, d) {
   turret.position.set(0, base, tz); gun.position.set(0, th / 2, tl / 2);
   root.add(turret); turret.add(gun); gun.add(barrel);
 
+  let tag = null;
   const add = (geo, mat, parent = root, x = 0, y = 0, z = 0) => {
-    const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o;
+    const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o);
+    if (tag) { o.userData.part = tag; o.userData.keep = true; }
+    return o;
   };
   const c = {
+    withTag(t, fn) { const prev = tag; tag = t; fn(); tag = prev; },
     add, m, root, t: turret, gun, barrel,
     hatch(p, x, y, z, r) { add(cylY(r, 0.06, 18), m.paint, p, x, y + 0.03, z); add(cylY(r * 0.3, 0.04, 8), m.metal, p, x + r * 0.4, y + 0.08, z); },
     periscope(p, x, y, z) { add(box(0.16, 0.1, 0.12), m.metal, p, x, y + 0.05, z); add(box(0.13, 0.05, 0.02), m.dark, p, x, y + 0.06, z + 0.065); },
-    light(x, y, z) { add(cylZ(0.09, 0.14, 12), m.metal, root, x, y, z); add(cylZ(0.075, 0.02, 12), m.lens, root, x, y, z + 0.075); },
+    light(x, y, z) { c.withTag('light', () => { add(cylZ(0.09, 0.14, 12), m.metal, root, x, y, z); add(cylZ(0.075, 0.02, 12), m.lens, root, x, y, z + 0.075); }); },
     mg(p, x, y, z, len, r = 0.018) { add(cylZ(r, len, 6).translate(0, 0, len / 2), m.metal, p, x, y, z); },
-    tool(p, x, y, z, len, axe) { add(cylZ(0.025, len, 6), m.wood, p, x, y, z); add(box(axe ? 0.16 : 0.2, 0.03, 0.22), m.metal, p, x, y, z + len / 2 + 0.08); },
+    tool(p, x, y, z, len, axe) { c.withTag('stowage', () => { add(cylZ(0.025, len, 6), m.wood, p, x, y, z); add(box(axe ? 0.16 : 0.2, 0.03, 0.22), m.metal, p, x, y, z + len / 2 + 0.08); }); },
     grille(x, y, z, w, dd, n) { for (let i = 0; i < n; i++) add(box(w, 0.04, 0.05), m.metal, root, x, y + 0.02, z - dd / 2 + i * dd / (n - 1)); add(box(w + 0.1, 0.02, dd + 0.1), m.dark, root, x, y, z); },
     // 국적 마크·번호: side ±1 (x 방향 면), size, 위치, 부모(기본 차체), 종류, 기울기
     decal(side, size, pos, onTurret, kind, tilt = 0) {
@@ -612,11 +619,12 @@ function build(THREE, utils, type, d) {
   };
 
   // 주행장치: 궤도 리본 + 바퀴 (인스턴싱)
-  const g = spec.gear, wg = wheelGeos(), wheels = [];
+  const g = spec.gear, wg = wheelGeos(), wheels = [], trackMeshes = [], loose = [];
   for (const side of [1, -1]) {
     const path = loopPath(g);
     const rb = ribbon(path, g.tw, side * g.xc, 0.17);
     const tm = add(rb.geo, trackMats[side > 0 ? 0 : 1]); tm.userData.keep = true; tm.castShadow = true;
+    trackMeshes[side > 0 ? 0 : 1] = tm;
     trackMats[side > 0 ? 0 : 1].userData.linkLen = rb.linkLen;
     for (const [z, y, r, dx] of g.wheels) wheels.push({ kind: 'road', side, x: side * (g.xc + (dx || 0)), y, z, r, w: g.wheelW });
     for (const [z, y, r] of g.rollers || []) wheels.push({ kind: 'road', side, x: side * g.xc, y, z, r, w: g.tw * 0.5 });
@@ -630,7 +638,7 @@ function build(THREE, utils, type, d) {
   const dist = [0, 0], mtx = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pv = new T.Vector3(), AX = new T.Vector3(1, 0, 0);
   const placeWheels = () => {
     for (const { im, list } of wheelSets) {
-      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y, w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
+      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y, w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), w.gone ? sc.set(0, 0, 0) : sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
       im.instanceMatrix.needsUpdate = true;
     }
   };
@@ -640,7 +648,7 @@ function build(THREE, utils, type, d) {
   add(lathe(spec.barrel, 20).rotateX(PI / 2), m.metal, barrel);
   const crew = [];
   c.spec = spec;
-  if (EXTRAS[type]) EXTRAS[type](c, crew);
+  if (EXTRAS[type]) c.withTag('stowage', () => EXTRAS[type](c, crew));   // 적재물은 떨어져 나갈 수 있는 부품
 
   // 포탑·포는 진흙 없는 도색 사용 (진흙은 차체 하부에만)
   const paintT = paint.clone(); paintT.onBeforeCompile = () => {};
@@ -653,6 +661,30 @@ function build(THREE, utils, type, d) {
   return {
     root, turret, gun, barrel,
     crew,
+    // 떨어져 나갈 수 있는 부품 목록 (적재물·안테나·흙받이·측면 장갑판·라이트)
+    parts: (() => { const a = []; root.traverse(o => { if (o.isMesh && o.userData.part) a.push(o); }); return a; })(),
+    // 궤도 끊김: 원래 궤도를 숨기고 땅에 늘어진 궤도를 보여 줌
+    setTrack(side, broken) {
+      const i = side > 0 ? 0 : 1;
+      if (broken && !loose[i]) {
+        loose[i] = new T.Mesh(box(g.tw, 0.05, l * 0.85), m.link); loose[i].castShadow = loose[i].receiveShadow = true;
+        loose[i].position.set(side * g.xc, 0.05, -l * 0.95); loose[i].rotation.y = side * 0.12; root.add(loose[i]);
+      }
+      if (loose[i]) loose[i].visible = broken;
+      trackMeshes[i].visible = !broken;
+    },
+    // 주포 상태: 1 손상(살짝 휨), 2 파괴(앞부분이 잘리고 아래로 꺾임)
+    setGun(state) {
+      barrel.scale.z = state === 2 ? 0.55 : 1;
+      barrel.rotation.x = state === 2 ? 0.16 : state === 1 ? 0.04 : 0;
+    },
+    // 바퀴 하나 빠짐: 그 바퀴의 위치를 돌려줌 (파편으로 날리는 데 사용)
+    popWheel(side) {
+      const cand = wheels.filter(w => w.kind === 'road' && !w.gone && (side == null || w.side === side));
+      if (!cand.length) return null;
+      const w = cand[Math.floor(Math.random() * cand.length)]; w.gone = true; placeWheels();
+      return { pos: root.localToWorld(new T.Vector3(w.x, w.y, w.z)), r: w.r, w: w.w };
+    },
     mats: [paint, paintT, paint2, m.metal, m.rubber, m.wood, m.link, ...trackMats, ...decalMats],
     // vL, vR: 왼쪽(+x)·오른쪽 궤도 속도 (m/s)
     animate(dt, vL, vR) {

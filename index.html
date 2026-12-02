@@ -154,6 +154,10 @@
   .bar { height: 8px; background: rgba(0,0,0,.6); border: 1px solid #555; margin: 3px 0; }
   .bar > div { height: 100%; background: var(--ok); }
   #flags span { color: #ff8a4a; margin-right: 8px; }
+  #mods { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+  #mods span { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: rgba(0,0,0,.5); color: #8a8574; border: 1px solid #3a382f; }
+  #mods span.d1 { color: #ffd27a; border-color: #8a6a2a; }
+  #mods span.d2 { color: #ff6a5a; border-color: #8a2a22; background: rgba(90,20,15,.5); }
   #ammo { position: absolute; right: 16px; bottom: 16px; width: 200px; font-size: 13px; line-height: 1.7; }
   #ammo .sh { display: flex; justify-content: space-between; padding: 0 6px; }
   #ammo .sh.sel { background: rgba(217,164,65,.35); }
@@ -269,6 +273,7 @@
     <div class="name" id="tName"></div>
     <div class="bar"><div id="hpBar"></div></div>
     <div id="hpText"></div>
+    <div id="mods"></div>
     <div id="flags"></div>
     <div id="speed"></div>
   </div>
@@ -485,11 +490,67 @@ function updateDebris(dt) {
     d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
     const gy = game.height(p.x, p.z) + 0.08;
     if (p.y < gy) { p.y = gy; d.v.multiplyScalar(0.35); d.v.y = Math.abs(d.v.y) * 0.4; d.w.multiplyScalar(0.4); }
-    if (d.life < 1.2 && Math.random() < 0.3) emit(p, { color: 0x2c2926, size: 0.4, grow: 1.5, life: 1.2, opacity: 0.5 });
-    if (d.life > 15) { scene.remove(d.m); debris.splice(i, 1); }
+    if (!d.part && d.life < 1.2 && Math.random() < 0.3) emit(p, { color: 0x2c2926, size: 0.4, grow: 1.5, life: 1.2, opacity: 0.5 });
+    if (d.life > (d.part ? 90 : 15)) { scene.remove(d.m); debris.splice(i, 1); }
   }
 }
 FX.debris = spawnDebris;
+
+// 피격 자국 텍스처: 관통 구멍 / 막힌 자국 / 도탄 긁힘
+const scarTex = {
+  pen: canvasTex(64, (g, s) => {
+    const c = s / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.28, 'rgba(10,8,6,1)'); gr.addColorStop(0.36, 'rgba(150,70,30,.95)'); gr.addColorStop(0.5, 'rgba(60,50,40,.85)'); gr.addColorStop(1, 'rgba(40,35,30,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  }),
+  blocked: canvasTex(64, (g, s) => {
+    const c = s / 2, gr = g.createRadialGradient(c, c, 0, c, c, c);
+    gr.addColorStop(0, 'rgba(200,200,195,1)'); gr.addColorStop(0.25, 'rgba(120,118,112,1)'); gr.addColorStop(0.45, 'rgba(50,46,40,.9)'); gr.addColorStop(1, 'rgba(40,35,30,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  }),
+  ricochet: canvasTex(64, (g, s) => {
+    const gr = g.createLinearGradient(0, 0, s, 0);
+    gr.addColorStop(0, 'rgba(220,220,215,0)'); gr.addColorStop(0.3, 'rgba(225,225,220,1)'); gr.addColorStop(1, 'rgba(150,150,145,0)');
+    g.fillStyle = gr; g.fillRect(0, s * 0.42, s, s * 0.16);
+  }),
+};
+const scarGeo = new THREE.PlaneGeometry(1, 1);
+function addScar(m, e) {
+  if (!e.normal || (m.scars = (m.scars || 0) + 1) > 40) return;
+  const kind = e.result === 'ricochet' ? 'ricochet' : e.result === 'blocked' ? 'blocked' : 'pen';
+  const mat = new THREE.MeshStandardMaterial({ map: scarTex[kind], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 0.9, metalness: kind === 'blocked' ? 0.6 : 0.1 });
+  const d = new THREE.Mesh(scarGeo, mat), n = v3(e.normal), p = v3(e.pos);
+  const size = kind === 'pen' ? 0.18 + e.pen / 900 : kind === 'blocked' ? 0.3 : 0.5;
+  d.scale.set(size * (kind === 'ricochet' ? 1.6 : 1), size * (kind === 'ricochet' ? 0.5 : 1), 1);
+  d.position.copy(p).addScaledVector(n, 0.02);
+  d.lookAt(p.clone().add(n)); d.rotateZ(Math.random() * Math.PI);
+  m.root.updateMatrixWorld(true);
+  (e.part === 'turret' || e.part === 'barrel' ? m.turret : m.root).attach(d);
+}
+// 명중 지점 근처의 부품(적재물·안테나·장갑판 등)을 떼어 내 날림
+function detachParts(m, pos, radius, power, chance = 1) {
+  m.root.updateMatrixWorld(true);
+  const wp = new THREE.Vector3();
+  for (const part of m.parts) {
+    if (part.userData.off) continue;
+    part.getWorldPosition(wp);
+    const d = wp.distanceTo(pos);
+    if (d > radius || Math.random() > chance) continue;
+    part.userData.off = true;
+    scene.attach(part);
+    const away = wp.clone().sub(pos).setY(0).normalize().multiplyScalar(power * (1 - d / radius * 0.5));
+    debris.push({ m: part, v: away.add(new THREE.Vector3(0, power * 0.6 + Math.random() * 2, 0)).add(rv(2)), w: rv(8), life: 0, part: true });
+  }
+}
+// 바퀴가 빠져 굴러감
+const wheelDebrisGeo = new THREE.CylinderGeometry(1, 1, 1, 16).rotateZ(Math.PI / 2);
+function popWheel(m, side, power) {
+  const w = m.popWheel(side);
+  if (!w) return;
+  const mesh = new THREE.Mesh(wheelDebrisGeo, m.mats[2]); mesh.scale.set(w.w, w.r, w.r); mesh.position.copy(w.pos); mesh.castShadow = true;
+  scene.add(mesh);
+  debris.push({ m: mesh, v: rv(power).setY(2 + Math.random() * power * 0.5), w: rv(10), life: 0, part: true });
+}
 
 // 충격파: 바닥에 퍼지는 밝은 고리
 const rings = [];
@@ -777,6 +838,15 @@ function updateTanks(dt) {
       m.smokeT = t.alive ? 0.12 : 0.3;
     }
     if (!t.alive) m.deadT = (m.deadT ?? 0) + dt;
+    // 부품 상태를 모델에 반영 (수리되면 원래대로)
+    const tl = t.mod.trackL === 2, tr = t.mod.trackR === 2;
+    if (m.tl !== tl) { m.setTrack(1, tl); m.tl = tl; }
+    if (m.tr !== tr) { m.setTrack(-1, tr); m.tr = tr; }
+    if (m.gs !== t.mod.gun) { m.setGun(t.mod.gun); m.gs = t.mod.gun; }
+    if (t.alive && t.mod.engine && dt > 0 && (m.engT = (m.engT ?? 0) - dt) <= 0) {
+      emit(m.root.localToWorld(new THREE.Vector3(0, 0.7 + t.d.hull[1], -t.d.hull[2] * 0.35)), { color: t.mod.engine === 2 ? 0x1e1c1a : 0x6a665e, size: 0.9, grow: 2.2, life: 4, opacity: 0.55, vel: new THREE.Vector3(0.4, 2.5, 0.2), drag: 0.6 });
+      m.engT = t.mod.engine === 2 ? 0.1 : 0.22;
+    }
     // 탄약고 유폭: 포탑이 날아갔다 떨어짐
     if (m.toss && !m.toss.done && dt > 0) {
       const k = m.toss, tp = m.turret.position, [w, , l] = t.d.hull, base = 0.5 + t.d.hull[1];
@@ -820,7 +890,7 @@ function updateShells(dt) {
 
 // ── 이벤트 → 효과·HUD ──
 const RESULT_KR = { pen: '관통', ammo: '탄약고 유폭!', ricochet: '도탄', blocked: '관통 실패', wreck: '잔해 명중' };
-const PART_KR = { hull: '차체', turret: '포탑' }, FACE_KR = { front: '정면', side: '측면', rear: '후면', top: '상면' };
+const PART_KR = { hull: '차체', turret: '포탑', barrel: '포신' }, FACE_KR = { front: '정면', side: '측면', rear: '후면', top: '상면' };
 let hitTextT = 0, hitDirT = 0;
 function showHitText(title, sub, color) {
   const el = $('hitText');
@@ -854,13 +924,20 @@ function handleEvents() {
       else if (e.result === 'ricochet') FX.sparks(pos, 14);
       else if (e.result === 'blocked' || e.result === 'wreck') { FX.sparks(pos, 10); FX.dust(pos, 3, 1); if (e.shell === 'HE') FX.explosion(pos, 0.5); }
       else FX.pen(pos);
+      if (e.kind === 'tank' && e.target != null) {
+        const m = meshes[e.target];
+        if (e.result !== 'wreck') addScar(m, e);
+        if (e.result !== 'ricochet') detachParts(m, pos, e.shell === 'HE' ? 2.6 : e.result === 'blocked' ? 1.0 : 1.5, e.shell === 'HE' ? 8 : 5, e.result === 'blocked' ? 0.6 : 0.9);
+        for (const md of e.mods || []) if (md.k === 'trackL' || md.k === 'trackR') { popWheel(m, md.k === 'trackL' ? 1 : -1, 4); FX.sparks(pos, 16); spawnDebris(pos, 5, 6); }
+      }
 
       if (e.owner === me.id && e.target != null && game.tanks[e.target].team !== me.team && e.result !== 'wreck') {
         const color = e.result === 'pen' || e.result === 'ammo' ? '#8fd16a' : e.result === 'ricochet' ? '#ffd27a' : '#ff8a6a';
         showHitText(RESULT_KR[e.result] + (e.damage ? `  -${Math.round(e.damage)}` : ''),
-          `${PART_KR[e.part]} ${FACE_KR[e.face]} · 유효 장갑 ${Math.round(Math.min(e.eff, 999))}mm / 관통력 ${Math.round(e.pen)}mm · ${Math.round(e.dist)}m${e.fire ? ' · 화재' : ''}${e.track ? ' · 궤도 파손' : ''}`, color);
+          `${PART_KR[e.part]} ${FACE_KR[e.face]} · 유효 장갑 ${Math.round(Math.min(e.eff, 999))}mm / 관통력 ${Math.round(e.pen)}mm · ${Math.round(e.dist)}m${e.fire ? ' · 화재' : ''}${(e.mods || []).map(md => ` · ${Sim.MODULES[md.k].name} ${md.s === 2 ? '파괴' : '손상'}`).join('')}`, color);
       }
       if (e.target === me.id && me.alive) {
+        if (e.mods) showHitText('피격: ' + e.mods.map(md => `${Sim.MODULES[md.k].name} ${md.s === 2 ? '파괴' : '손상'}`).join(', '), '시간이 지나면 수리됩니다', '#ff8a6a');
         shake = Math.max(shake, e.result === 'pen' || e.result === 'ammo' ? 0.8 : 0.4);
         const camYaw = Math.atan2(camDir.x, camDir.z), from = Math.atan2(-e.dir.x, -e.dir.z);
         $('hitDir').style.transform = `rotate(${-wrap(from - camYaw)}rad)`;
@@ -876,7 +953,9 @@ function handleEvents() {
       // 차체가 튀어 올랐다가 기울어진 채 내려앉음 + 2차 폭발 + 충격파
       m.boom = { t: 0, y: 0, vy: e.ammo ? 4.5 : 2.4, tx: (Math.random() - 0.5) * (e.ammo ? 0.35 : 0.18), tz: (Math.random() - 0.5) * (e.ammo ? 0.35 : 0.18), rest: (Math.random() - 0.5) * 0.06, sec: e.ammo ? [0.35, 0.9, 1.6, 2.4] : [0.6, 1.5] };
       shockwave(new THREE.Vector3(t.x, t.y + 0.15, t.z), e.ammo ? 18 : 11);
-      spawnDebris(new THREE.Vector3(t.x, t.y + 1.8, t.z), e.ammo ? 26 : 12, e.ammo ? 18 : 11);
+          spawnDebris(new THREE.Vector3(t.x, t.y + 1.8, t.z), e.ammo ? 26 : 12, e.ammo ? 18 : 11);
+      detachParts(m, new THREE.Vector3(t.x, t.y + 1.2, t.z), 12, e.ammo ? 14 : 7, e.ammo ? 1 : 0.7);   // 남은 부품이 사방으로
+      for (let k = 0; k < (e.ammo ? 4 : 2); k++) popWheel(m, null, e.ammo ? 9 : 5);
       for (const g of m.crew || []) g.visible = false;
       killLog(e.by != null ? game.tanks[e.by] : null, t);
       if (e.by === me.id && t.team !== me.team) showHitText(e.ammo ? '탄약고 유폭! 격파' : '격파!', `${t.name} (${t.d.name})`, '#8fd16a');
@@ -951,7 +1030,8 @@ function updateHUD(dt, focus) {
   $('hpBar').style.width = (t.hp / d.hp * 100) + '%';
   $('hpBar').style.background = t.hp < d.hp * 0.3 ? '#e0563f' : 'var(--ok)';
   $('hpText').textContent = `HP ${Math.ceil(t.hp)} / ${d.hp}`;
-  $('flags').innerHTML = (t.fire > 0 ? '<span>화재</span>' : '') + (t.track > 0 ? `<span>궤도 파손 ${t.track.toFixed(1)}s</span>` : '') + (t.hp < d.hp * 0.3 ? '<span>기동력 저하</span>' : '');
+  $('mods').innerHTML = Sim.MOD_KEYS.map(k => `<span class="d${t.mod[k]}">${Sim.MODULES[k].name}${t.mod[k] && t.modT[k] > 0 ? ' ' + Math.ceil(t.modT[k]) + 's' : ''}</span>`).join('');
+  $('flags').innerHTML = (t.fire > 0 ? '<span>화재</span>' : '') + (t.hp < d.hp * 0.3 ? '<span>기동력 저하</span>' : '');
   $('speed').textContent = `${Math.round(Math.abs(t.v) * 3.6)} km/h${t.v < -0.2 ? ' 후진' : ''} · ${gunner ? `포수석 ${zoom}배` : '3인칭'}`;
   $('shells').innerHTML = t.loadout.map((k, i) =>
     `<div class="sh ${k === t.shell ? 'sel' : ''} ${t.ammo[k] ? '' : 'empty'}"><span>${i + 1} ${k} <small>${Sim.SHELLS[k].desc}</small></span><span>${t.ammo[k]}</span></div>`).join('');
@@ -1097,6 +1177,7 @@ function onSnap(m) {
   game.state = m.state; game.clock = m.clock;
   game.visible[me.team] = new Set(m.vis);
   Object.assign(me.ammo, m.ammo);
+  if (m.mt) Object.assign(me.modT, m.mt);
   const now = performance.now();
   net.snaps.push({ time: now, tanks: m.tanks });
   while (net.snaps.length > 2 && net.snaps[1].time < now - 1000) net.snaps.shift();
@@ -1104,6 +1185,7 @@ function onSnap(m) {
     const t = game.tanks[a[0]];
     t.hp = a[11]; t.alive = !!a[12]; t.reload = a[13]; t.shell = Sim.SHELL_ORDER[a[14]] || t.shell; t.fire = a[15]; t.track = a[16];
     t.vel = { x: a[17], y: 0, z: a[18] };
+    if (a[26] != null) Sim.MOD_KEYS.forEach((k, i) => { t.mod[k] = Math.floor(a[26] / 3 ** i) % 3; });
     if (t === me) {
       // 재조정: 서버 상태로 되돌린 뒤 아직 확인 안 된 입력을 다시 적용
       const bx = me.x, by = me.y, bz = me.z;
@@ -1395,7 +1477,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 window.__game = true; // 로딩 완료 표시 (오류 감지용)
-window.__ui = { startGame, camera, renderer, scene, net, kc, get started() { return started; }, get mouseDown() { return mouseDown; }, get game() { return game; }, keys, setAim: (y, p) => { aimYaw = y; aimPitch = p; }, toggleView: () => { gunner = !gunner; } }; // 테스트용
+window.__ui = { startGame, camera, renderer, scene, net, kc, get meshes() { return meshes; }, get started() { return started; }, get mouseDown() { return mouseDown; }, get game() { return game; }, keys, setAim: (y, p) => { aimYaw = y; aimPitch = p; }, toggleView: () => { gunner = !gunner; } }; // 테스트용
 </script>
 </body>
 </html>

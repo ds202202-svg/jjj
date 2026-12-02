@@ -172,7 +172,8 @@ const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000
 function packTank(t) {
   return [t.id, r2(t.x), r2(t.y), r2(t.z), r3(t.yaw), r2(t.v), r3(t.ty), r3(t.gp), r3(t.up.x), r3(t.up.y), r3(t.up.z),
     Math.ceil(t.hp), t.alive ? 1 : 0, r2(Math.max(0, t.reload)), Sim.SHELL_ORDER.indexOf(t.shell), r2(Math.max(0, t.fire)), r2(Math.max(0, t.track)), r2(t.vel.x), r2(t.vel.z),
-    r3(t.vx), r3(t.vz), r3(t.w), r3(t.sp), r3(t.spv), r3(t.sr), r3(t.srv)];  // [19~25] 물리 상태 (클라이언트 예측 재조정용)
+    r3(t.vx), r3(t.vz), r3(t.w), r3(t.sp), r3(t.spv), r3(t.sr), r3(t.srv),
+    Sim.MOD_KEYS.reduce((m, k, i) => m + t.mod[k] * 3 ** i, 0)];  // [26] 부품 상태 (3진수)  // [19~25] 물리 상태 (클라이언트 예측 재조정용)
 }
 
 function serverStep() {
@@ -196,7 +197,7 @@ function serverStep() {
       const me = g.tanks[room.slotOf.get(p.pid)];
       // SHORTCUT: 발견되지 않은 적 위치도 전송함(월핵 방지 없음). 필요하면 vis 기준으로 걸러서 전송
       p.send({ t: 'snap', tick: room.tick, ack: p.ackSeq || 0, state: g.state, clock: r2(g.clock), tanks, events,
-        vis: [...g.visible[me.team]], ammo: me.ammo });
+        vis: [...g.visible[me.team]], ammo: me.ammo, mt: me.modT });
     }
   }
   if (g.state === 'ended') {

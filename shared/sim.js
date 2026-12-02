@@ -70,6 +70,17 @@ function cleanLoadout(l) {
   return a.length === 2 ? a : null;
 }
 
+// ── 부품(모듈) 손상: 0 정상, 1 손상, 2 파괴. 시간이 지나면 자동 수리 ──
+const MODULES = {
+  engine: { name: '엔진',         repair: 15 },   // 손상: 속도·가속 60%, 파괴: 이동 불가
+  gun:    { name: '주포',         repair: 12 },   // 손상: 산포·재장전 증가, 파괴: 사격 불가
+  ring:   { name: '포탑 구동',    repair: 10 },   // 손상: 포탑 선회 35%, 파괴: 포탑 고정
+  trackL: { name: '왼쪽 궤도',    repair: 8 },    // 파괴: 이동 불가
+  trackR: { name: '오른쪽 궤도',  repair: 8 },
+};
+const MOD_KEYS = Object.keys(MODULES);
+const immobile = t => t.mod.trackL === 2 || t.mod.trackR === 2 || t.mod.engine === 2;
+
 // ── 업그레이드 (전차별 모듈 0~5단계) ──
 const UPGRADES = {
   engine: { name: '엔진 개량',     desc: '최고 속도 +3%, 가속 +6% (단계당)' },
@@ -275,7 +286,14 @@ function boxes(t) {
     { part: 'hull', c: toWorld(F, V(0, base / 2, 0)), X: F.X, Y: F.Y, Z: F.Z, half: [w / 2, base / 2, l / 2], armor: d.armor },
     { part: 'turret', c: toWorld(F, V(0, base + th / 2, tz)), X: add(mul(F.X, c), mul(F.Z, -s)), Y: F.Y, Z: add(mul(F.X, s), mul(F.Z, c)),
       half: [tw / 2, th / 2, tl / 2], armor: d.tArmor },
+    barrelBox(t, F),
   ];
+}
+// 포신: 가늘고 긴 상자 (맞으면 주포 손상·파괴)
+function barrelBox(t, F) {
+  const g = gun(t), L = t.d.gun.len, r = t.d.gun.cal / 1000 * 1.6 + 0.03;
+  const X = norm(cross(F.Y, g.dir)), Y = cross(g.dir, X);
+  return { part: 'barrel', c: add(g.pivot, mul(g.dir, L * 0.55)), X, Y, Z: g.dir, half: [r, r, L * 0.45], armor: { front: 25, side: 25, rear: 25 } };
 }
 
 function rayBox(o, dir, maxT, b) {
@@ -357,7 +375,8 @@ function makeTank(game, id, slot, index) {
     id, name: slot.name, team: slot.team, type: slot.tank, d,
     x: sp[0], z: sp[1], y: 0, yaw: sp[2], v: 0, ty: 0, gp: 0, up: V(0, 1, 0), vel: V(),
     vx: 0, vz: 0, w: 0, sp: 0, spv: 0, sr: 0, srv: 0,   // 평면 속도, 선회 각속도, 서스펜션 피치·롤과 그 속도
-    hp: d.hp, alive: true, reload: 0, shell: loadout[0], loadout, ammo, fire: 0, track: 0, ammoRack: false, revealed: 0, lastBy: null,
+    hp: d.hp, alive: true, reload: 0, shell: loadout[0], loadout, ammo, fire: 0, track: 0, ammoRack: false,
+    mod: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), modT: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), revealed: 0, lastBy: null,
     input: { throttle: 0, turn: 0, brake: false, aim: null, fire: false, shell: null },
     stats: { shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, kills: 0, used: Object.fromEntries(SHELL_ORDER.map(k => [k, 0])), longest: 0 },
     ai: null,
@@ -474,18 +493,46 @@ function resolveHit(game, s, p, dir, hit) {
     if (s.type === 'HE') ev.damage = damage(game, t, base * 0.25, shooter);
   } else {
     ev.result = 'pen';
-    const rack = (hit.face === 0 ? 0.15 : 0.03) * (S.rack || 1);
+    const rack = b.part === 'barrel' ? 0 : (hit.face === 0 ? 0.15 : 0.03) * (S.rack || 1);
     if (game.rand() < rack) {
       ev.result = 'ammo'; t.ammoRack = true;
       ev.damage = damage(game, t, t.hp, shooter);
     } else {
-      ev.damage = damage(game, t, base * S.dmg * (0.9 + game.rand() * 0.2), shooter);
-      // SHORTCUT: 승무원·개별 모듈 판정 대신 확률 이벤트 (계획서 4.5)
-      if (t.alive && game.rand() < 0.2 * (S.fire || 1)) { t.fire = 10; ev.fire = true; }
-      if (t.alive && b.part === 'hull' && game.rand() < 0.1) { t.track = 5; ev.track = true; }
+      ev.damage = damage(game, t, base * S.dmg * (b.part === 'barrel' ? 0.05 : 0.9 + game.rand() * 0.2), shooter);
+      if (t.alive && b.part !== 'barrel' && game.rand() < 0.12 * (S.fire || 1)) { t.fire = 10; ev.fire = true; }
     }
   }
+  if (t.alive) hitModules(game, t, b, p, ev, S);
   splash(game, s, p, t.id);
+}
+
+// 맞은 위치(상자 안 좌표)로 부품 손상 판정
+function hitModules(game, t, b, p, ev, S) {
+  const dd = sub(p, b.c), u = V(dot(dd, b.X) / b.half[0], dot(dd, b.Y) / b.half[1], dot(dd, b.Z) / b.half[2]);
+  ev.local = u;                                         // 화면에서 구멍·부품 이탈 위치에 사용
+  const R = game.rand, res = ev.result, pen = res === 'pen';
+  const mods = [];
+  const set = (k, lvl) => {
+    if (t.mod[k] >= lvl) return;
+    t.mod[k] = lvl; t.modT[k] = MODULES[k].repair * (lvl === 2 ? 1 : 0.6);
+    mods.push({ k, s: lvl });
+  };
+  if (b.part === 'barrel') set('gun', res === 'ricochet' ? 1 : 2);
+  else if (b.part === 'hull') {
+    const trackZone = Math.abs(u.x) > 0.6 && u.y < 0.1;           // 옆면 아래쪽 = 궤도·바퀴
+    if (trackZone && res !== 'ricochet' && R() < (pen ? 0.8 : 0.45)) set(u.x > 0 ? 'trackL' : 'trackR', 2);
+    if (pen && u.z < -0.3) {                                      // 뒤쪽 = 엔진실
+      set('engine', R() < 0.45 ? 2 : 1);
+      if (R() < 0.4 * (S.fire || 1)) { t.fire = 10; ev.fire = true; }
+    } else if (pen && u.z > 0.55 && u.y < 0.3 && R() < 0.5) set('engine', 1);   // 앞 아래 = 변속기
+    else if (!pen && res !== 'ricochet' && u.z < -0.5 && R() < 0.25) set('engine', 1);
+  } else if (b.part === 'turret') {
+    const mantlet = u.z > 0.5 && Math.abs(u.x) < 0.5;              // 포탑 정면 가운데 = 포방패·포
+    if (pen && mantlet) set('gun', R() < 0.5 ? 2 : 1);
+    else if (pen && R() < 0.4) set('ring', R() < 0.4 ? 2 : 1);
+    else if (res === 'blocked' && mantlet && R() < 0.3) set('gun', 1);
+  }
+  if (mods.length) ev.mods = mods;
 }
 
 function breakObstacle(game, ob, dirYaw) {
@@ -496,12 +543,12 @@ function breakObstacle(game, ob, dirYaw) {
 
 // ── 사격 ──
 function tryFire(game, t) {
-  if (!t.alive || t.reload > 0 || game.state !== 'battle' || t.ammo[t.shell] <= 0) return;
+  if (!t.alive || t.reload > 0 || game.state !== 'battle' || t.ammo[t.shell] <= 0 || t.mod.gun === 2) return;   // 주포 파괴 시 사격 불가
   const g = gun(t), S = SHELLS[t.shell], v = t.d.gun.vel * S.vel;
   // 이동 중이면 산포 증가
-  const spread = Math.tan((0.12 + Math.abs(t.v) * 0.07) * DEG);
+  const spread = Math.tan((0.12 + Math.abs(t.v) * 0.07 + (t.mod.gun === 1 ? 0.5 : 0)) * DEG);
   const dir = norm(add(g.dir, V((game.rand() * 2 - 1) * spread, (game.rand() * 2 - 1) * spread, (game.rand() * 2 - 1) * spread)));
-  t.ammo[t.shell]--; t.reload = t.d.reload; t.revealed = 3;
+  t.ammo[t.shell]--; t.reload = t.d.reload * (t.mod.gun === 1 ? 1.3 : 1); t.revealed = 3;
   { // 반동: 포탑 방향 반대로 차체가 흔들림 (구경이 크고 전차가 가벼울수록 큼)
     const kick = t.d.gun.cal / t.d.mass * 0.02;
     t.spv -= Math.cos(t.ty) * kick; t.srv += Math.sin(t.ty) * kick;
@@ -554,7 +601,8 @@ function stepTank(game, t) {
   if (!t.alive) return;
   const inp = t.input, d = t.d;
   if (t.fire > 0) { t.fire -= DT; damage(game, t, d.hp * 0.01 * DT, t.lastBy != null ? game.tanks[t.lastBy] : null); if (!t.alive) return; }
-  if (t.track > 0) t.track -= DT;
+  for (const k of MOD_KEYS) if (t.modT[k] > 0 && (t.modT[k] -= DT) <= 0) { t.mod[k] = 0; t.modT[k] = 0; game.events.push({ type: 'repair', tank: t.id, k }); }
+  t.track = Math.max(t.mod.trackL === 2 ? t.modT.trackL : 0, t.mod.trackR === 2 ? t.modT.trackR : 0);
   if (t.reload > 0) t.reload -= DT;
   if (t.revealed > 0) t.revealed -= DT;
 
@@ -571,8 +619,9 @@ const OB_MASS = { tree: 2.5, wall: 4, fence: 0.3, hay: 0.4, crate: 0.2, barrel: 
 function moveTank(game, t) {
   const inp = t.input, d = t.d, M = d.mass;
   const F = frame(t, true);
-  const canMove = game.state === 'battle' && t.track <= 0;
-  const maxV = d.speed / 3.6 * (t.hp < d.hp * 0.3 ? 0.8 : 1), rev = d.reverse / 3.6;
+  const canMove = game.state === 'battle' && !immobile(t);
+  const eng = t.mod.engine === 1 ? 0.6 : 1;                    // 엔진 손상
+  const maxV = d.speed / 3.6 * (t.hp < d.hp * 0.3 ? 0.8 : 1) * eng, rev = d.reverse / 3.6 * eng;
   const fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), sx = Math.cos(t.yaw), sz = -Math.sin(t.yaw); // 앞, 왼쪽
   let vF = t.vx * fx + t.vz * fz, vS = t.vx * sx + t.vz * sz;
   const v0 = vF;
@@ -672,7 +721,7 @@ function moveTank(game, t) {
     const l = dirLocal(g.F, sub(inp.aim, g.pivot));
     const wantYaw = Math.atan2(l.x, l.z);
     const wantPitch = clamp(Math.atan2(l.y, Math.hypot(l.x, l.z)), -8 * DEG, 20 * DEG);
-    const rate = d.turret * DEG * DT;
+    const rate = d.turret * DEG * DT * (t.mod.ring === 2 ? 0 : t.mod.ring === 1 ? 0.35 : 1);   // 포탑 구동 손상
     t.ty = wrap(t.ty + clamp(wrap(wantYaw - t.ty), -rate, rate));
     t.gp = approach(t.gp, wantPitch, 20 * DEG * DT);
   }
@@ -848,7 +897,7 @@ function step(game) {
 }
 
 const Sim = {
-  DT, G, PROPS, TANKS, SHELLS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
+  DT, G, PROPS, TANKS, SHELLS, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
   createGame, step, moveTank, makeAI, peekShell, shellVel, frame, gun, boxes, raycast, predictImpact, los, eye, center, updateSpotting, tankRadius,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
