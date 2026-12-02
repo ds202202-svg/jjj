@@ -63,6 +63,14 @@
   .shc .no { position: absolute; right: 8px; top: 6px; color: #f0c25a; font-weight: 700; font-size: 12px; }
   .shc .info { color: var(--dim); }
   .shc .nums { display: flex; gap: 10px; flex-wrap: wrap; color: #cfc6ad; font-variant-numeric: tabular-nums; }
+  .shc img { width: 100%; aspect-ratio: 300 / 96; display: block; border-radius: 3px; margin: 4px 0 6px; background: #1a1915; }
+  .shc .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+  .mb { white-space: nowrap; display: grid; grid-template-columns: 58px 1fr 32px; gap: 6px; align-items: center; font-size: 11px; color: var(--dim); }
+  .mb i { height: 6px; background: rgba(255,255,255,.08); position: relative; display: block; }
+  .mb i b { position: absolute; inset: 0 auto 0 0; background: #c9b27a; }
+  .mb span:last-child { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+  .chips span { font-size: 10px; padding: 1px 6px; border-radius: 9px; background: rgba(217,164,65,.18); color: #f0c25a; }
   .shc .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
   .reward { background: rgba(217,164,65,.08); border: 1px solid rgba(217,164,65,.35); border-radius: 4px; padding: 10px 14px; margin: 12px 0; font-size: 13px; }
   .reward div { display: flex; justify-content: space-between; padding: 2px 0; }
@@ -3473,6 +3481,44 @@ $('preview').addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => { pv.drag = null; });
 
+// ── 포탄 이미지: 탄종별 실제 형태를 3D로 만들어 한 번 촬영 ──
+const shellImgs = {};
+function shellModel(k) {
+  const g = new THREE.Group();
+  const L = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y)), 32), mat); g.add(m); return m; };
+  const C = (r, y0, y1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, 32), mat); m.position.y = (y0 + y1) / 2; g.add(m); return m; };
+  const M = (color, metal = 0.6, rough = 0.35) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, side: THREE.DoubleSide });
+  const brass = M(0xc49a4a, 0.9, 0.28), steel = M(0x3a3c3e, 0.7, 0.4), olive = M(0x4b5232, 0.3, 0.55), red = M(0xa3281e, 0.2, 0.5), yellow = M(0xd0b030, 0.2, 0.5), black = M(0x141414, 0.3, 0.5), silver = M(0x9aa0a6, 0.9, 0.25), sabot = M(0xd8cfb8, 0.1, 0.6);
+  L([[0, 0], [0.5, 0], [0.52, 0.05], [0.5, 0.09], [0.47, 0.11], [0.47, 1.85], [0.43, 2.05], [0.41, 2.22], [0, 2.22]], brass);   // 탄피
+  C(0.12, -0.01, 0.01, brass);                                                                                                   // 뇌관
+  if (k === 'AP') { L([[0, 2.2], [0.42, 2.2], [0.42, 2.8], [0.37, 3.1], [0.24, 3.4], [0.08, 3.58], [0, 3.6]], steel); C(0.425, 2.3, 2.38, M(0x8a6a3a, 0.8, 0.4)); }
+  else if (k === 'APHE') { L([[0, 2.2], [0.42, 2.2], [0.42, 2.7], [0.36, 3.1], [0.2, 3.5], [0, 3.78]], olive); C(0.425, 2.42, 2.55, red); C(0.425, 2.3, 2.36, M(0x8a6a3a, 0.8, 0.4)); }
+  else if (k === 'APCR') { L([[0, 2.2], [0.43, 2.2], [0.43, 2.65], [0.34, 3.0], [0.16, 3.28], [0, 3.32]], silver); L([[0, 3.2], [0.1, 3.2], [0.08, 3.36], [0, 3.42]], black); }
+  else if (k === 'APDS') {
+    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.62, 16, 1, false, i * 2.094 + 0.08, 1.93), sabot); m.position.y = 2.53; g.add(m); } // 분리되는 받침(사보)
+    L([[0, 2.3], [0.15, 2.3], [0.15, 3.35], [0.1, 3.55], [0, 3.66]], black);                                                     // 텅스텐 탄심
+  } else if (k === 'HE') { L([[0, 2.2], [0.42, 2.2], [0.42, 2.6], [0.38, 2.9], [0.26, 3.2], [0.13, 3.34], [0, 3.34]], olive); C(0.425, 2.42, 2.52, yellow); L([[0, 3.33], [0.12, 3.33], [0.1, 3.47], [0.05, 3.53], [0, 3.54]], brass); }
+  else { L([[0, 2.2], [0.42, 2.2], [0.42, 2.62], [0.3, 2.82], [0.13, 2.93], [0, 2.93]], olive); C(0.425, 2.35, 2.43, black); C(0.06, 2.92, 3.42, steel); L([[0, 3.4], [0.09, 3.4], [0.07, 3.48], [0, 3.5]], brass); } // HEAT: 이격 탐침
+  g.rotation.z = -Math.PI / 2; g.position.x = -1.8;
+  return g;
+}
+function shootShells() {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0x1a1915);
+  sc.add(new THREE.HemisphereLight(0xd8e0ea, 0x2a261e, 1.2));
+  const key = new THREE.DirectionalLight(0xfff0d8, 3); key.position.set(-2, 4, 5); sc.add(key);
+  const rim = new THREE.DirectionalLight(0xbcd0ff, 1.5); rim.position.set(3, 2, -4); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(28, 300 / 96, 0.1, 50);
+  cam.position.set(0, 0.35, 4.6); cam.lookAt(0, 0, 0);
+  pv.r.setSize(300, 96, false);
+  for (const k of Sim.SHELL_ORDER) {
+    const m = shellModel(k); m.rotation.x = 0.25; sc.add(m);
+    pv.r.render(sc, cam);
+    shellImgs[k] = pv.r.domElement.toDataURL('image/png');
+    sc.remove(m); disposeGroup(m);
+  }
+}
+
 const effFront = d => Math.round(d.armor.front / Math.cos(D(d.armor.slope || 0)));
 const pips = n => `<span class="pips">${Array.from({ length: Sim.UPG_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 function buildMenu() {
@@ -3486,6 +3532,7 @@ function buildMenu() {
     const y = pv.yaw; pv.yaw = 2.35; renderPreview(320, 200); pv.yaw = y;
     document.querySelector(`.card[data-id="${id}"] img`).src = pv.r.domElement.toDataURL('image/jpeg', 0.85);
   }
+  shootShells();
   const sync = () => {
     document.querySelectorAll('#tankList .card').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.tank));
     document.querySelectorAll('#mapList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.map));
@@ -3516,9 +3563,13 @@ function buildMenu() {
     const pen = (k, d) => k === 'HE' ? c.gun.cal * 0.35 : c.gun.pen * Sim.SHELLS[k].pen * Math.max(0.2, 1 - Sim.SHELLS[k].fall * d / 1000);
     $('shellList').innerHTML = Sim.SHELL_ORDER.map(k => {
       const S = Sim.SHELLS[k], idx = lo.indexOf(k), col = '#' + TRACER_COLOR[k].toString(16).padStart(6, '0');
-      return `<div class="shc ${idx >= 0 ? 'sel' : ''}" data-shell="${k}">${idx >= 0 ? `<span class="no">${idx + 1}번 · ${idx ? 40 : 60}%</span>` : ''}
-        <b><span class="dot" style="background:${col}"></span>${k}</b> ${S.desc}<div class="info">${S.info}</div>
-        <div class="nums"><span>관통 100m ${Math.round(pen(k, 100))} · 500m ${Math.round(pen(k, 500))}mm</span><span>탄속 ${Math.round(c.gun.vel * S.vel)}m/s</span><span>피해 ${Math.round(c.gun.cal * 3 * S.dmg)}</span>${S.splash ? `<span>폭발 ${S.splash}m</span>` : ''}</div></div>`;
+      const mb = (label, v, max) => `<div class="mb"><span>${label}</span><i><b style="width:${Math.min(100, v / max * 100)}%;background:${col}"></b></i><span>${Math.round(v)}</span></div>`;
+      const chips = [S.splash && `폭발 ${S.splash}m`, S.fire && '화재·유폭↑', k === 'HEAT' && '거리 무관', S.fall >= 0.3 && '원거리 약화', S.ric < 65 && '도탄 쉬움', S.dmg >= 1.3 && '피해 큼'].filter(Boolean);
+      return `<div class="shc ${idx >= 0 ? 'sel' : ''}" data-shell="${k}" title="${S.info}">${idx >= 0 ? `<span class="no">${idx + 1}번 · ${idx ? 40 : 60}%</span>` : ''}
+        <b><span class="dot" style="background:${col}"></span>${k}</b> ${S.desc}
+        <img src="${shellImgs[k] || ''}" alt="${S.desc}">
+        <div class="bars">${mb('관통 100m', pen(k, 100), 300)}${mb('관통 500m', pen(k, 500), 300)}${mb('탄속', c.gun.vel * S.vel, 1300)}${mb('피해', c.gun.cal * 3 * S.dmg, 420)}</div>
+        ${chips.length ? `<div class="chips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</div>`;
     }).join('');
   };
   $('shellList').onclick = e => {
