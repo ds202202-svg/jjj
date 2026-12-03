@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const SPEED_OF_SOUND = 343;
-let ctx = null, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
+let ctx = null, pausedA = false, voices = 0, lastResume = 0, engT = 0, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
 const BUF = {};   // 미리 만든 소리 (이름 → AudioBuffer 여러 개)
 let lis = { x: 0, y: 0, z: 0 };
 
@@ -198,7 +198,7 @@ function init() {
   const C = root.AudioContext || root.webkitAudioContext;
   if (!C) return false;
   ctx = new C();
-  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.12;   // 짧은 release: 큰 소리 뒤 다른 소리가 오래 눌려 '끊기는' 느낌 방지
   master = ctx.createGain(); master.gain.value = muted ? 0 : vol;
   muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
@@ -220,11 +220,12 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   const list = BUF[name]; if (!list || !list.length) return;
   const d = pos ? Math.hypot(pos.x - lis.x, pos.y - lis.y, pos.z - lis.z) : 0;
   if (d > max) return;
+  if (voices > 40 && gain < 1) return;   // 동시에 너무 많으면 작은 소리부터 버림 (오디오 끊김 방지)
   const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
   src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
   // 거리 감쇠: ref 안은 그대로, 밖은 완만하게, 최저 크기(floor) 보장 → 멀리서 터져도 들림
   const att = d <= ref ? 1 : Math.max(floor, 1 / (1 + roll * (d - ref) / ref * 0.6));
-  const g = ctx.createGain(); g.gain.value = gain * att;
+  const g = ctx.createGain(); g.gain.value = gain * att * 0.75;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1200, 20000 * Math.exp(-d / bright));   // 멀수록 둔탁
   src.connect(g); g.connect(lp);
   let out = lp;
@@ -236,6 +237,7 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   out.connect(master);
   const send = ctx.createGain(); send.gain.value = Math.min(1, 0.12 + d / 500) * wet; out.connect(send); send.connect(revIn);
   src.start(now() + 0.005 + (noDelay ? 0 : Math.min(0.6, d / SPEED_OF_SOUND * 0.5)));   // 음속 지연 (길면 고장처럼 느껴져 줄임)
+  voices++; src.onended = () => { voices--; src.disconnect(); };
   return { src, g };
 }
 
@@ -258,6 +260,7 @@ const S = {
   bulletHit(pos, metal) { play(metal ? 'bulletMetal' : 'bulletDirt', pos, { gain: 0.35, ref: 6, roll: 1.4, max: 300, wet: 0.3 }); },
   crash(pos) { play('crash', pos, { gain: 0.7, ref: 12, max: 500 }); },
   reload() { play('reload', null, { gain: 0.45, wet: 0.15, noDelay: true }); },
+  whiz(pos) { play('whiz', pos, { gain: 1.1, ref: 10, roll: 1.2, max: 60, wet: 0.2, bright: 2000, noDelay: true }); },
   click() { play('click', null, { gain: 0.3, wet: 0, noDelay: true }); },
 };
 
@@ -281,15 +284,15 @@ function makeEngine(heavy) {
 function updateEngines(tanks, myId) {
   if (!ctx || ctx.state !== 'running') return;
   stopIdleMg();
-  if (!BUF.engine || !BUF.tracks) return;
+  if (!BUF.engine || !BUF.tracks || (engT = (engT + 1) % 6)) return;   // 10Hz면 충분 (매 프레임 자동화 예약이 쌓이면 끊김)
   const seen = new Set();
-  for (const t of tanks) {
-    const d = Math.hypot(t.x - lis.x, t.z - lis.z);
-    if (!t.alive || d > 280) continue;
+  const near = tanks.filter(t => t.alive).map(t => [t, Math.hypot(t.x - lis.x, t.z - lis.z)]).filter(a => a[1] < 280).sort((a, b) => a[1] - b[1]).slice(0, 6);
+  for (const [t, d] of near) {
     seen.add(t.id);
     let e = engines.get(t.id);
     if (!e) { e = makeEngine(t.d.mass > 40); engines.set(t.id, e); }
-    const sp = Math.min(1, Math.abs(t.v) / (t.d.speed / 3.6)), thr = Math.abs(t.input.throttle || 0), T = now() + 0.03;
+    const sp = Math.min(1, Math.abs(t.v) / (t.d.speed / 3.6)), thr = Math.abs(t.input.throttle || 0), T = now() + 0.02;
+    for (const a of [e.eng.playbackRate, e.eg.gain, e.trk.playbackRate, e.tg.gain, e.out.gain, e.lp.frequency, e.p.positionX, e.p.positionY, e.p.positionZ]) a.cancelScheduledValues(T);
     e.eng.playbackRate.setTargetAtTime(e.base * (0.85 + sp * 0.45 + thr * 0.15) * (t.mod && t.mod.engine ? 0.85 : 1), T, 0.2);
     e.eg.gain.setTargetAtTime(0.6 + thr * 0.3 + sp * 0.2, T, 0.2);
     e.trk.playbackRate.setTargetAtTime(0.6 + sp * 0.6, T, 0.15);
@@ -319,12 +322,15 @@ function startWind() {
 
 root.GameAudio = {
   // 첫 클릭 때 호출 (브라우저는 사용자 동작 뒤에만 소리를 허용)
-  resume() { if (init() && ctx.state !== 'running') ctx.resume().catch(() => {}); },
+  resume() { if (init() && !pausedA && ctx.state !== 'running') ctx.resume().catch(() => {}); },
+  // 일시정지: 오디오 전체 멈춤
+  setPaused(v) { pausedA = v; if (!ctx) return; if (v) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); },
   get ready() { return !!ctx && ctx.state === 'running' && !!BUF.cannonBig; },
   get state() { return !ctx ? 'none' : ctx.state; },
   whenReady() { return building || Promise.resolve(); },
   play(name, ...args) { if (!ctx || ctx.state !== 'running') return; try { S[name](...args); } catch (e) { console.warn('소리 재생 실패', name, e); } },   // 소리 실패는 게임을 멈추지 않음
   listener(cam) {
+    if (ctx && !pausedA && ctx.state !== 'running' && document.visibilityState === 'visible' && performance.now() - lastResume > 1000) { lastResume = performance.now(); ctx.resume().catch(() => {}); }
     if (!ctx) return;
     const L = ctx.listener, T = now(), f = cam.getWorldDirection(new cam.position.constructor()), p = cam.position;
     lis = { x: p.x, y: p.y, z: p.z };
