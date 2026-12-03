@@ -11,7 +11,7 @@ function tex(w, h, draw, rx = 1, ry = 1) {
   return t;
 }
 
-function build(THREE, utils) {
+function build(THREE, utils, opts = {}) {
   T = THREE;
   const R = rng(1944);
   const g = new T.Group();
@@ -37,10 +37,11 @@ function build(THREE, utils) {
   const red = std({ color: 0x7a2a22, metalness: 0.3, roughness: 0.6 });
 
   // ── 바닥·벽·지붕 (폭 40 × 깊이 56, 높이 14) ──
-  const W = 40, D = 56, Hh = 14;
+  const W = opts.W || 40, D = opts.D || 56, Hh = opts.H || 14, big = W > 40;   // big: 멀티 대기실용 큰 격납고
   add(new T.PlaneGeometry(W, D).rotateX(-PI / 2), concrete, 0, 0, 0, 0, false);
   // 바닥 노란 주차선
-  for (const [x, z, w, d] of [[-5.5, 0, 0.25, 12], [5.5, 0, 0.25, 12], [0, -6, 11.25, 0.25], [0, 6, 11.25, 0.25]]) add(new T.PlaneGeometry(w, d).rotateX(-PI / 2), yellow, x, 0.01, z, 0, false);
+  const bays = big ? [-24, -12, 0, 12, 24].flatMap(z => [[-10, z], [10, z]]) : [[0, 0]];   // 주차칸 (큰 격납고: 양쪽 5칸씩)
+  for (const [bx, bz] of bays) for (const [x, z, w, d] of (big ? [[-5.5, 0, 0.25, 10], [5.5, 0, 0.25, 10], [0, -5, 11.25, 0.25], [0, 5, 11.25, 0.25]] : [[-5.5, 0, 0.25, 12], [5.5, 0, 0.25, 12], [0, -6, 11.25, 0.25], [0, 6, 11.25, 0.25]])) add(new T.PlaneGeometry(w, d).rotateX(-PI / 2), yellow, bx + x, 0.01, bz + z, 0, false);
   for (let i = 0; i < 8; i++) add(new T.PlaneGeometry(1.2, 0.25).rotateX(-PI / 2).rotateY(PI / 4), yellow, -18 + i * 1.6, 0.01, -26, 0, false);
   for (const sx of [-1, 1]) add(new T.BoxGeometry(0.2, Hh, D), corrugated, sx * W / 2, Hh / 2, 0, 0, false);   // 옆벽
   // 뒷벽: 가운데에 크게 열린 문 (밖은 햇빛)
@@ -53,10 +54,10 @@ function build(THREE, utils) {
   add(new T.PlaneGeometry(80, 40).rotateX(-PI / 2), std({ color: 0x5d6b3a, roughness: 1 }), 0, -0.02, -D / 2 - 20, 0, false);
   add(new T.BoxGeometry(W, 0.2, D), corrugated, 0, Hh, 0, 0, false);                                            // 지붕
   // 철골 트러스
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < Math.round(D / 9.5); i++) {
     const z = -D / 2 + 5 + i * 9.5;
     add(new T.BoxGeometry(W, 0.35, 0.3), steel, 0, Hh - 2.2, z);
-    for (let k = 0; k < 8; k++) { const x = -W / 2 + 2.5 + k * 5; const b = add(new T.BoxGeometry(0.12, 2.6, 0.12), steel, x, Hh - 1.1, z); b.rotation.z = k % 2 ? 0.6 : -0.6; }
+    for (let k = 0; k < Math.round(W / 5); k++) { const x = -W / 2 + 2.5 + k * 5; const b = add(new T.BoxGeometry(0.12, 2.6, 0.12), steel, x, Hh - 1.1, z); b.rotation.z = k % 2 ? 0.6 : -0.6; }
     for (const sx of [-1, 1]) add(new T.BoxGeometry(0.4, Hh, 0.4), steel, sx * (W / 2 - 0.3), Hh / 2, z);       // 기둥
   }
   // 체인 호이스트 (트러스에 매달린 사슬과 고리)
@@ -66,7 +67,7 @@ function build(THREE, utils) {
   // ── 조명: 매달린 갓 전등 + 스포트라이트 ──
   const bulb = new T.MeshBasicMaterial({ color: 0xffe6b0 });
   const lights = [];
-  for (const [x, z, cast] of [[0, 1, true], [-9, -10, false], [9, 12, false], [9, -10, false]]) {
+  for (const [x, z, cast] of big ? [[-10, -12, true], [10, 12, true], [-10, 12, false], [10, -12, false], [-10, 0, false], [10, 0, false], [0, -24, false], [0, 24, false]] : [[0, 1, true], [-9, -10, false], [9, 12, false], [9, -10, false]]) {
     add(new T.CylinderGeometry(0.02, 0.02, 3), steel, x, Hh - 1.5, z);
     add(new T.ConeGeometry(0.7, 0.5, 18, 1, true), std({ color: 0x2f3a2f, side: T.DoubleSide, metalness: 0.5 }), x, Hh - 3.2, z);
     add(new T.SphereGeometry(0.16, 10, 8), bulb, x, Hh - 3.4, z, 0, false);
@@ -84,7 +85,8 @@ function build(THREE, utils) {
   door.position.set(0, 4.5, -D / 2 + 3); g.add(door);
   g.add(new T.HemisphereLight(0x9aa6b4, 0x2a2620, 0.55));
 
-  // ── 소품 ──
+  // ── 소품 ── (큰 격납고에서는 벽 쪽으로 펼침)
+  const propStart = g.children.length;
   const crate = new T.BoxGeometry(1.2, 1.2, 1.2);
   for (const [x, y, z, r] of [[-15, 0.6, -14, 0.2], [-13.7, 0.6, -14.3, -0.1], [-14.4, 1.8, -14.1, 0.4], [-15.2, 0.6, -12.6, 0.05], [15, 0.6, 16, 0.3], [13.8, 0.6, 16.2, 0], [14.5, 1.8, 16.1, -0.2]]) add(crate, wood, x, y, z, r);
   const drum = new T.CylinderGeometry(0.3, 0.3, 0.9, 16);
@@ -111,9 +113,10 @@ function build(THREE, utils) {
   add(new T.PlaneGeometry(6, 3), std({ map: banner('3RD ARMORED', 'MAINTENANCE BAY 7', '#4b4a2c') }), -W / 2 + 0.15, 7, -8, PI / 2, false);
   add(new T.PlaneGeometry(6, 3), std({ map: banner('NO SMOKING', 'FUEL STORAGE', '#6a2a20') }), W / 2 - 0.15, 6, -14, -PI / 2, false);
 
+  if (big) for (let i = propStart; i < g.children.length; i++) { const o = g.children[i]; o.position.x *= W / 40; o.position.z *= D / 56; }
   // ── 떠다니는 먼지 ──
   const dustGeo = new T.BufferGeometry(), N = 500, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = (R() - 0.5) * 30; pos[i * 3 + 1] = R() * 10; pos[i * 3 + 2] = (R() - 0.5) * 40; }
+  for (let i = 0; i < N; i++) { pos[i * 3] = (R() - 0.5) * W * 0.75; pos[i * 3 + 1] = R() * 10; pos[i * 3 + 2] = (R() - 0.5) * 40; }
   dustGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
   const dust = new T.Points(dustGeo, new T.PointsMaterial({ color: 0xffe2b0, size: 0.05, transparent: true, opacity: 0.6, depthWrite: false }));
   g.add(dust);
@@ -124,7 +127,7 @@ function build(THREE, utils) {
       const p = dustGeo.attributes.position;
       for (let i = 0; i < N; i++) { let y = p.getY(i) + dt * 0.05 * (1 + (i % 3)); if (y > 10) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(time * 0.3 + i) * dt * 0.03); }
       p.needsUpdate = true;
-      lights[1].intensity = 380 * (0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 3.1)); // 오래된 전등 깜빡임
+      lights[3].intensity = 380 * (0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 3.1)); // 오래된 전등 깜빡임
     },
   };
 }

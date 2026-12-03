@@ -26,22 +26,22 @@ function rng(seed) { let s = Math.abs(Math.floor(seed)) % 2147483646 + 1; return
 // armor: 차체 [전/측/후] mm, slope: 전면 경사(°). tArmor: 포탑. gun.pen: AP 0m 관통력(mm), vel: AP 탄속(m/s)
 // hull: [폭, 높이, 길이] m, tur: [폭, 높이, 길이, 차체 위 z 위치]
 const TANKS = {
-  sherman:   { name: 'M4A3 셔먼',  nation: 'us', role: '균형형',   mass: 31, climb: 30, hp: 800,  speed: 48, reverse: 18, accel: 4.0, turn: 40, turret: 24, reload: 4.5, ammo: 71,
+  sherman:   { name: 'M4A3 셔먼',  nation: 'us', role: '균형형',   mass: 31, climb: 30, hp: 800,  speed: 48, reverse: 18, accel: 4.0, turn: 40, turret: 24, reload: 3.4, ammo: 71,
     armor: { front: 63, side: 38, rear: 38, slope: 47 }, tArmor: { front: 76, side: 51, rear: 51 },
     gun: { cal: 76, pen: 125, vel: 790, len: 4.2, brake: false }, hull: [2.6, 1.2, 5.9], tur: [2.2, 0.9, 2.4, -0.2], shape: 'round' },
-  t34:       { name: 'T-34/85',    nation: 'su', role: '기동형',   mass: 32, climb: 32, hp: 700,  speed: 55, reverse: 15, accel: 4.5, turn: 42, turret: 20, reload: 5.2, ammo: 56,
+  t34:       { name: 'T-34/85',    nation: 'su', role: '기동형',   mass: 32, climb: 32, hp: 700,  speed: 55, reverse: 15, accel: 4.5, turn: 42, turret: 20, reload: 3.9, ammo: 56,
     armor: { front: 45, side: 45, rear: 40, slope: 60 }, tArmor: { front: 90, side: 75, rear: 52 },
     gun: { cal: 85, pen: 140, vel: 800, len: 4.6, brake: false }, hull: [3.0, 1.1, 6.1], tur: [2.3, 0.8, 2.7, 0.3], shape: 'round' },
-  tiger:     { name: '티거 I',     nation: 'de', role: '중장갑',   mass: 57, climb: 28, hp: 1100, speed: 38, reverse: 12, accel: 3.0, turn: 30, turret: 16, reload: 6.0, ammo: 92,
+  tiger:     { name: '티거 I',     nation: 'de', role: '중장갑',   mass: 57, climb: 28, hp: 1100, speed: 38, reverse: 12, accel: 3.0, turn: 30, turret: 16, reload: 4.5, ammo: 92,
     armor: { front: 100, side: 80, rear: 80, slope: 10 }, tArmor: { front: 100, side: 80, rear: 80 },
     gun: { cal: 88, pen: 165, vel: 810, len: 5.0, brake: true }, hull: [3.4, 1.3, 6.3], tur: [2.7, 1.0, 3.0, 0.0], shape: 'box' },
-  panther:   { name: '판터',       nation: 'de', role: '고관통',   mass: 45, climb: 30, hp: 900,  speed: 46, reverse: 12, accel: 3.5, turn: 32, turret: 20, reload: 4.5, ammo: 79,
+  panther:   { name: '판터',       nation: 'de', role: '고관통',   mass: 45, climb: 30, hp: 900,  speed: 46, reverse: 12, accel: 3.5, turn: 32, turret: 20, reload: 3.4, ammo: 79,
     armor: { front: 80, side: 50, rear: 40, slope: 55 }, tArmor: { front: 100, side: 45, rear: 45 },
     gun: { cal: 75, pen: 185, vel: 925, len: 5.6, brake: true }, hull: [3.3, 1.2, 6.9], tur: [2.4, 0.9, 2.8, 0.2], shape: 'box' },
-  churchill: { name: '처칠 VII',   nation: 'uk', role: '최중장갑', mass: 40, climb: 35, hp: 1200, speed: 20, reverse: 10, accel: 2.5, turn: 25, turret: 14, reload: 4.5, ammo: 84,
+  churchill: { name: '처칠 VII',   nation: 'uk', role: '최중장갑', mass: 40, climb: 35, hp: 1200, speed: 20, reverse: 10, accel: 2.5, turn: 25, turret: 14, reload: 3.4, ammo: 84,
     armor: { front: 152, side: 95, rear: 50, slope: 0 }, tArmor: { front: 152, side: 95, rear: 95 },
     gun: { cal: 75, pen: 95, vel: 620, len: 3.8, brake: false }, hull: [3.25, 1.4, 7.4], tur: [2.2, 1.0, 2.2, 0.4], shape: 'box' },
-  cromwell:  { name: '크롬웰',     nation: 'uk', role: '경전차',   mass: 28, climb: 30, hp: 600,  speed: 64, reverse: 22, accel: 5.0, turn: 48, turret: 26, reload: 3.8, ammo: 64,
+  cromwell:  { name: '크롬웰',     nation: 'uk', role: '경전차',   mass: 28, climb: 30, hp: 600,  speed: 64, reverse: 22, accel: 5.0, turn: 48, turret: 26, reload: 2.8, ammo: 64,
     armor: { front: 76, side: 63, rear: 32, slope: 0 }, tArmor: { front: 76, side: 63, rear: 57 },
     gun: { cal: 75, pen: 95, vel: 620, len: 3.8, brake: false }, hull: [2.9, 1.1, 6.4], tur: [2.3, 0.9, 2.2, 0.3], shape: 'box' },
 };
@@ -88,8 +88,58 @@ const UPGRADES = {
   gun:    { name: '주포 개량',     desc: '관통력 +4%, 탄속 +2% (단계당)' },
   reload: { name: '장전수 훈련',   desc: '재장전 시간 -4% (단계당)' },
   turret: { name: '포탑 구동장치', desc: '포탑 선회 +8%, 차체 선회 +4% (단계당)' },
-  mgun:   { name: '기관총 개량',   desc: '기관총 피해 +10%, 정확도 +10%, 사거리 +5% (단계당)' },
 };
+
+// ── 기관총 개량 (기관총마다 따로, 0~3단계) ──
+const MG_UPG = {
+  barrel: { name: '중총열',     desc: '피해 +10% (단계당)' },
+  feed:   { name: '급탄 장치',  desc: '발사 속도 +10% (단계당)' },
+  sight:  { name: '조준기',     desc: '정확도 +12%, 사거리 +6% (단계당)' },
+  belt:   { name: '탄띠 확장',  desc: '한 번에 오래 쏨 (점사 +0.4초, 단계당)' },
+};
+const MG_UPG_MAX = 3, MG_UPG_COST = [800, 1800, 3500];
+function cleanMgUp(u) { return Object.fromEntries(Object.keys(MG_UPG).map(k => [k, Math.max(0, Math.min(MG_UPG_MAX, Math.floor(Number(u && u[k]) || 0)))])); }
+
+// ── 도색(스킨): 전차마다 4종. base 바탕색, blobs 얼룩, stripes 줄무늬, poly 각진 위장, wash 겨울 백색 칠, dots 점 ──
+const SKINS = {
+  sherman: [
+    { id: 'std', name: '올리브 드랩', cost: 0, base: '#5a6232' },
+    { id: 'normandy', name: '노르망디 위장', cost: 2500, base: '#5a6232', blobs: [['#2a2a22', 16, 20], ['#6f6248', 10, 18]] },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#5a6232', wash: '#e4e6e2' },
+    { id: 'desert', name: '사막 모래색', cost: 3500, base: '#b9a274', blobs: [['#8a7552', 10, 26]] },
+  ],
+  t34: [
+    { id: 'std', name: '4BO 녹색', cost: 0, base: '#4b5731' },
+    { id: 'winter', name: '겨울 백색 칠', cost: 2500, base: '#4b5731', wash: '#e8eae6' },
+    { id: 'stripe', name: '3색 줄무늬', cost: 3000, base: '#4b5731', stripes: [['#6b5638', 7, 34], ['#2b2c22', 6, 22]] },
+    { id: 'guards', name: '근위대 붉은 별', cost: 4500, base: '#3f4a2a', poly: [['#565d38', 14, 40]], dots: '#7a2a1e' },
+  ],
+  tiger: [
+    { id: 'std', name: '3색 얼룩', cost: 0, base: '#b39f6b', blobs: [['#5c6440', 9, 26], ['#6e4b33', 6, 22]] },
+    { id: 'gray', name: '초기형 회색', cost: 2500, base: '#5c6066' },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#b39f6b', wash: '#e6e6e0' },
+    { id: 'ambush', name: '매복 위장', cost: 5000, base: '#b39f6b', blobs: [['#53603b', 18, 24], ['#6b4630', 14, 20]], dots: '#c8b57c' },
+  ],
+  panther: [
+    { id: 'std', name: '매복 위장', cost: 0, base: '#b8a46c', blobs: [['#53603b', 20, 26], ['#6b4630', 16, 22]], dots: '#56623c' },
+    { id: 'yellow', name: '단색 다크옐로', cost: 2000, base: '#c4ad6e' },
+    { id: 'stripe', name: '줄무늬 위장', cost: 3500, base: '#b8a46c', stripes: [['#53603b', 10, 18], ['#6b4630', 8, 14]] },
+    { id: 'night', name: '야간 위장', cost: 5000, base: '#3f4530', poly: [['#6b4630', 12, 36], ['#b8a46c', 10, 20]] },
+  ],
+  churchill: [
+    { id: 'std', name: '영국 갈색 녹색', cost: 0, base: '#625e3c' },
+    { id: 'caunter', name: '캔터 위장', cost: 3000, base: '#b5ad8a', poly: [['#6c7058', 8, 60], ['#454a3c', 6, 40]] },
+    { id: 'mickey', name: '미키마우스 위장', cost: 3500, base: '#625e3c', blobs: [['#2e2e28', 14, 30]] },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#625e3c', wash: '#e2e4de' },
+  ],
+  cromwell: [
+    { id: 'std', name: 'SCC 15 올리브', cost: 0, base: '#625e3c' },
+    { id: 'desert', name: '사막 라이트스톤', cost: 2500, base: '#c4b38a', blobs: [['#9c8a62', 8, 30]] },
+    { id: 'disrupt', name: '분할 위장', cost: 3500, base: '#625e3c', poly: [['#2f2f28', 12, 38]] },
+    { id: 'stripe', name: '줄무늬 위장', cost: 4000, base: '#6b6a44', stripes: [['#3a3a2e', 9, 20]] },
+  ],
+};
+const skinOf = (type, id) => (SKINS[type] || []).find(s => s.id === id) || (SKINS[type] || [])[0];
 
 // ── 전차장 기관총 (가까이 온 적에게 자동 점사) ──
 // dmg: 한 발 피해, rate: 초당 발수, range: 사거리(m), spread: 산포(°), wound: 명중 시 상대 전차장 부상 확률, cost: 구매 가격
@@ -102,9 +152,9 @@ const MGUNS = {
   bren:  { name: '브렌',     cal: '.303구경 (7.7mm)',  nation: 'uk', dmg: 1.0, rate: 8,  range: 160, spread: 0.9, wound: 0.012, cost: 1500 },
 };
 const MG_DEFAULT = { us: 'm2', su: 'dt', de: 'mg34', uk: 'bren' };   // 국적 기본 장비 (무료)
-function mgStats(type, level) {
-  const b = MGUNS[type], L = Math.max(0, Math.min(5, Math.floor(level || 0)));
-  return { type, dmg: b.dmg * (1 + 0.1 * L), rate: b.rate, range: b.range * (1 + 0.05 * L), spread: b.spread * (1 - 0.1 * L), wound: b.wound };
+function mgStats(type, up) {
+  const b = MGUNS[type], u = cleanMgUp(up);
+  return { type, dmg: b.dmg * (1 + 0.1 * u.barrel), rate: b.rate * (1 + 0.1 * u.feed), range: b.range * (1 + 0.06 * u.sight), spread: b.spread * (1 - 0.12 * u.sight), wound: b.wound, burst: 1.5 + 0.4 * u.belt };
 }
 const UPG_MAX = 5, UPG_COST = [1000, 2000, 3500, 5500, 8000];
 // 업그레이드를 반영한 전차 수치 (원본은 건드리지 않음)
@@ -128,11 +178,23 @@ const DIFF = {
 
 // ── 지형 ──
 // SHORTCUT: 높이맵 PNG 대신 수식(파형 + 언덕 + 평탄화). file:// 에서 이미지 픽셀을 읽을 수 없기 때문
+// 수로(강·협곡): 선을 따라 땅을 파냄. w: 바닥 폭, bank: 비탈 폭, depth: 깊이. 다리 자리는 메워 둑길로 만듦
+function polyDist(pts, x, z) { let d = Infinity; for (let i = 1; i < pts.length; i++) d = Math.min(d, distToSeg2(x, z, ...pts[i - 1], ...pts[i])); return d; }
+function bridgeAxis(b) { const dx = Math.sin(b.rot) * b.len / 2, dz = Math.cos(b.rot) * b.len / 2; return [b.x - dx, b.z - dz, b.x + dx, b.z + dz]; }
+function channelCut(c, bridges, x, z) {
+  const d = polyDist(c.pts, x, z), hw = c.w / 2;
+  if (d > hw + c.bank) return 0;
+  const t = d < hw ? 1 : 1 - (d - hw) / c.bank, f = t * t * (3 - 2 * t);
+  let fill = 0;
+  if (c.water) for (const b of bridges || []) { const bd = distToSeg2(x, z, ...bridgeAxis(b)); if (bd < b.w / 2 + 5) fill = Math.max(fill, bd < b.w / 2 ? 1 : 1 - (bd - b.w / 2) / 5); }
+  return c.depth * f * (1 - fill);
+}
 function heightFn(terrain) {
   const raw = (x, z) => {
     let h = 0;
     for (const [a, fx, fz, ph] of terrain.waves) h += a * Math.sin(x * fx + ph) * Math.cos(z * fz + ph * 0.7);
     for (const [hx, hz, r, hh] of terrain.hills) h += hh * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
+    for (const c of terrain.channels || []) h -= channelCut(c, terrain.bridges, x, z);
     return h;
   };
   const flats = (terrain.flats || []).map(([x, z, r]) => [x, z, r, raw(x, z)]);
@@ -154,8 +216,11 @@ const PROPS = {
   sandbag: { r: 0.9, h: 0.9, breakable: true }, wreck: { r: 3.2, h: 2.4, breakable: false },
   grave: { r: 0.35, h: 0.9, breakable: true }, hedgehog: { r: 1.0, h: 1.3, breakable: false }, truck: { r: 3.0, h: 2.8, breakable: false },
   cart: { r: 1.4, h: 1.6, breakable: true }, tent: { r: 2.2, h: 2.4, breakable: true }, well: { r: 1.2, h: 1.6, breakable: false },
-  sign: { r: 0.3, h: 2.4, breakable: true },
+  sign: { r: 0.3, h: 2.4, breakable: true }, water: { r: 6, h: 1.5, breakable: false }, soldier: { r: 0.35, h: 1.8, breakable: true },
+  gun: { r: 1.6, h: 1.6, breakable: true }, post: { r: 0.6, h: 1.4, breakable: true }, logs: { r: 1.8, h: 1.3, breakable: true },
 };
+// 건물 내구도: 면적(m²)당 HP, 최대값. 0이 되면 무너져 낮은 잔해 더미가 됨
+const BUILD_HP = { house: [18, 2200], barn: [14, 1800], church: [16, 3400], ruin: [20, 2600] };
 const CELL = 16, OFF = 520, NCELL = Math.ceil(OFF * 2 / CELL);
 
 function distToSeg2(px, pz, ax, az, bx, bz) {
@@ -165,7 +230,7 @@ function distToSeg2(px, pz, ax, az, bx, bz) {
 }
 
 function buildWorld(map) {
-  const height = heightFn(map.terrain);
+  const height = heightFn({ ...map.terrain, bridges: map.bridges });
   const R = rng(map.seed || 1);
   const obstacles = [];
   const wp = Object.fromEntries(map.waypoints.map(w => [w.id, w]));
@@ -177,8 +242,25 @@ function buildWorld(map) {
   const clearOfHouses = (x, z, m) => obstacles.every(o => o.kind === 'tree' || o.kind === 'bush' || Math.hypot(x - o.x, z - o.z) > o.r + m);
   const addOb = (o) => { o.i = obstacles.length; o.y = height(o.x, o.z); o.fallen = false; obstacles.push(o); };
 
-  for (const o of map.buildings) addOb({ kind: o.type, x: o.x, z: o.z, rot: o.rot || 0, w: o.w || 8, d: o.d || 8, h: o.h || 7, r: Math.hypot(o.w || 8, o.d || 8) / 2, breakable: false, s: 1 });
+  for (const o of map.buildings) {
+    const w = o.w || 8, d = o.d || 8, [k, cap] = BUILD_HP[o.type] || [16, 2000], hp = Math.min(cap, Math.round(w * d * k));
+    addOb({ kind: o.type, x: o.x, z: o.z, rot: o.rot || 0, w, d, h: o.h || 7, r: Math.hypot(w, d) / 2, breakable: false, s: 1, hp, maxHp: hp });
+  }
   const prop = (kind, x, z, rot, extra) => addOb({ kind, x, z, rot: rot ?? R() * 6.28, s: 1, ...PROPS[kind], ...extra });
+  // 강물: 물길을 따라 지나갈 수 없는 원기둥 (다리 위는 비움). 시야·포탄 궤적은 물 위로 통과
+  for (const c of map.terrain.channels || []) {
+    if (!c.water) continue;
+    for (let i = 1; i < c.pts.length; i++) {
+      const [x1, z1] = c.pts[i - 1], [x2, z2] = c.pts[i], L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L / 5);
+      for (let k = 0; k < n; k++) {
+        const x = x1 + (x2 - x1) * k / n, z = z1 + (z2 - z1) * k / n;
+        if (Math.abs(x) > 420 || Math.abs(z) > 420) continue;
+        if ((map.bridges || []).some(b => distToSeg2(x, z, ...bridgeAxis(b)) < b.w / 2 + c.w / 2 + 2)) continue;
+        addOb({ kind: 'water', x, z, rot: 0, s: 1, r: c.w / 2 + 1.5, h: c.depth * 0.6, breakable: false });
+      }
+    }
+  }
+  for (const [x, z, sc] of map.boulders || []) addOb({ kind: 'rock', x, z, s: sc, r: sc * 0.9, h: sc * 1.2, rot: R() * 6.28, breakable: false });
   for (const o of map.props || []) prop(o.type, o.x, o.z, o.rot, o.tank ? { tank: o.tank } : null);
   const line = (pts, kind, step) => {
     for (let i = 1; i < pts.length; i++) {
@@ -203,24 +285,27 @@ function buildWorld(map) {
     }
   }
   const tree = (x, z) => { const s = 0.8 + R() * 0.6; addOb({ kind: 'tree', x, z, s, r: 0.5 * s, h: 9 * s, rot: R() * 6.28, breakable: true, leaf: R() < 0.4 ? 'oak' : 'pine' }); };
-  for (const [cx, cz, w, d, n] of map.forests) {
+  // 무작위 배치도 점대칭으로: 짝(중심이 원점 대칭인 영역)이 있으면 같은 자리를 뒤집어 함께 놓아 양 팀 엄폐를 똑같이
+  const ok2 = (x, z, pr, hr) => clearOfPaths(x, z, pr) && clearOfHouses(x, z, hr) && clearOfPaths(-x, -z, pr) && clearOfHouses(-x, -z, hr);
+  const paired = (list, key) => { const used = new Set(), out = []; list.forEach((a, i) => { if (used.has(i)) return; const [ax, az] = key(a); const j = list.findIndex((b, k) => k > i && !used.has(k) && key(b)[0] === -ax && key(b)[1] === -az); if (j >= 0) used.add(j); out.push([a, j >= 0]); }); return out; };
+  for (const [[cx, cz, w, d, n], mir] of paired(map.forests, f => f)) {
     for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
       const x = cx + (R() - 0.5) * w, z = cz + (R() - 0.5) * d;
-      if (!clearOfPaths(x, z, 9) || !clearOfHouses(x, z, 3)) continue;
-      tree(x, z); k++;
+      if (mir ? !ok2(x, z, 9, 3) : !clearOfPaths(x, z, 9) || !clearOfHouses(x, z, 3)) continue;
+      tree(x, z); if (mir) { const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, i: undefined }); } k++;
     }
   }
   for (let k = 0, tries = 0; k < map.scatterTrees && tries < 5000; tries++) {
     const x = (R() * 2 - 1) * 380, z = (R() * 2 - 1) * 380;
-    if (!clearOfPaths(x, z, 10) || !clearOfHouses(x, z, 4)) continue;
-    tree(x, z); k++;
+    if (!ok2(x, z, 10, 4)) continue;
+    tree(x, z); const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, i: undefined }); k += 2;
   }
-  for (const sc of map.scatter || []) {
+  for (const [sc, mir] of paired(map.scatter || [], a => [a.area[0], a.area[1]])) {
     const [cx, cz, w, d] = sc.area;
     for (let k = 0, tries = 0; k < sc.n && tries < sc.n * 20; tries++) {
       const x = cx + (R() - 0.5) * w, z = cz + (R() - 0.5) * d;
-      if (!clearOfPaths(x, z, 7) || !clearOfHouses(x, z, 2)) continue;
-      prop(sc.type, x, z); k++;
+      if (mir ? !ok2(x, z, 7, 2) : !clearOfPaths(x, z, 7) || !clearOfHouses(x, z, 2)) continue;
+      prop(sc.type, x, z); if (mir) { const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, rot: t.rot + Math.PI, i: undefined }); } k++;
     }
   }
   for (const [x1, z1, x2, z2] of map.hedges) {
@@ -232,10 +317,26 @@ function buildWorld(map) {
   }
   for (let k = 0, tries = 0; k < map.rocks && tries < 5000; tries++) {
     const x = (R() * 2 - 1) * 380, z = (R() * 2 - 1) * 380;
-    if (!clearOfPaths(x, z, 14) || !clearOfHouses(x, z, 4)) continue;
-    const s = 1.5 + R() * 2.5;
-    addOb({ kind: 'rock', x, z, s, r: s * 0.9, h: s * 1.2, rot: R() * 6.28, breakable: false }); k++;
+    if (!ok2(x, z, 14, 4)) continue;
+    const s = 1.5 + R() * 2.5, rot = R() * 6.28;
+    addOb({ kind: 'rock', x, z, s, r: s * 0.9, h: s * 1.2, rot, breakable: false }); addOb({ kind: 'rock', x: -x, z: -z, s, r: s * 0.9, h: s * 1.2, rot: rot + Math.PI, breakable: false }); k += 2;
   }
+
+  // 보병: 참호 속 병사·대전차포 진지·천막/트럭 옆 병사 (RNG를 쓰지 않아 다른 배치는 그대로)
+  const face = (x, z) => Math.atan2(-x, -z);                                    // 맵 중앙(적 방향)을 바라봄
+  for (const tr of map.trenches || []) {
+    tr.forEach(([x, z], i) => { if (i % 2 === 0 || i === tr.length - 1) prop('soldier', x, z, face(x, z), { pose: (i + 1) % 3 === 0 ? 2 : 1, side: x + z < 0 ? 0 : 1 }); });
+    const [ax, az] = tr[0], [bx, bz] = tr[1], L = Math.hypot(bx - ax, bz - az) || 1, gx = ax - (bx - ax) / L * 7, gz = az - (bz - az) / L * 7;
+    if (clearOfPaths(gx, gz, 6)) {
+      prop('gun', gx, gz, face(gx, gz));
+      [[-1.9, -0.3, 2], [1.9, -0.8, 0], [0, -3.6, 3]].forEach(([dx, dz, pose]) => { const c = Math.cos(face(gx, gz)), sn = Math.sin(face(gx, gz)); prop('soldier', gx + dx * c + dz * sn, gz - dx * sn + dz * c, face(gx, gz) + (pose === 3 ? 2.6 : 0), { pose, side: gx + gz < 0 ? 0 : 1 }); });
+    }
+  }
+  obstacles.filter(o => o.kind === 'tent' || o.kind === 'truck').forEach((o, i) => {
+    if (i % 2) return;
+    const x = o.x + Math.cos(o.rot) * 3.5, z = o.z - Math.sin(o.rot) * 3.5;
+    if (clearOfPaths(x, z, 4)) prop('soldier', x, z, o.rot + 1.2 + i, { pose: i % 4 === 0 ? 3 : 0, side: x + z < 0 ? 0 : 1 });
+  });
 
   const cells = new Array(NCELL * NCELL);
   for (const o of obstacles) {
@@ -364,7 +465,7 @@ function los(game, from, to) {
   for (let s = 4; s < L - 3; s += 4) if (from.y + dir.y * s < game.height(from.x + dir.x * s, from.z + dir.z * s) + 0.2) return false;
   let trees = 0, blocked = false;
   forCells(game, from.x, from.z, to.x, to.z, ob => {
-    if (blocked || ob.fallen || ob.kind === 'bush') return;
+    if (blocked || ob.fallen || ob.kind === 'bush' || ob.kind === 'water') return;
     if (ob.kind === 'tree') { if (distToSeg2(ob.x, ob.z, from.x, from.z, to.x, to.z) < 2.5) trees++; }
     else if (segCircle(from, dir, L, ob, ob.r * 0.8) != null) blocked = true;
   });
@@ -393,7 +494,7 @@ function makeTank(game, id, slot, index) {
     x: sp[0], z: sp[1], y: 0, yaw: sp[2], v: 0, ty: 0, gp: 0, up: V(0, 1, 0), vel: V(),
     vx: 0, vz: 0, w: 0, sp: 0, spv: 0, sr: 0, srv: 0,   // 평면 속도, 선회 각속도, 서스펜션 피치·롤과 그 속도
     hp: d.hp, alive: true, reload: 0, shell: loadout[0], loadout, ammo, fire: 0, track: 0, ammoRack: false,
-    mg: mgStats(MGUNS[slot.mg] ? slot.mg : MG_DEFAULT[d.nation], slot.upg && slot.upg.mgun), mgs: { cd: 0, burst: 0, pause: 0, target: null }, mgDown: 0,
+    mg: mgStats(MGUNS[slot.mg] ? slot.mg : MG_DEFAULT[d.nation], slot.mgUp), skin: slot.skin ? skinOf(slot.tank, slot.skin).id : slot.ai ? SKINS[slot.tank][Math.floor(game.rand() * SKINS[slot.tank].length)].id : 'std', mgs: { cd: 0, burst: 0, pause: 0, target: null }, mgDown: 0,
     mod: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), modT: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), revealed: 0, lastBy: null,
     input: { throttle: 0, turn: 0, brake: false, aim: null, fire: false, shell: null },
     stats: { shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, kills: 0, used: Object.fromEntries(SHELL_ORDER.map(k => [k, 0])), longest: 0 },
@@ -439,6 +540,9 @@ function splash(game, shell, p, excludeId) {
   const S = SHELLS[shell.type];
   if (!S.splash) return;
   const by = game.tanks[shell.owner];
+  forCells(game, p.x - S.splash, p.z - S.splash, p.x + S.splash, p.z + S.splash, ob => {   // 폭발 반경 안의 나무·소품도 쓰러짐
+    if (ob.breakable && !ob.fallen && Math.hypot(ob.x - p.x, ob.z - p.z) < S.splash * 0.7 + ob.r) breakObstacle(game, ob, Math.atan2(ob.x - p.x, ob.z - p.z));
+  });
   for (const t of game.tanks) {
     if (!t.alive || t.id === excludeId) continue;
     const d = len(sub(center(t), p));
@@ -487,6 +591,7 @@ function resolveHit(game, s, p, dir, hit) {
   if (hit.kind !== 'tank') {
     ev.result = hit.kind;
     if (hit.kind === 'obstacle' && hit.ob.breakable && s.type !== 'HEAT') breakObstacle(game, hit.ob, Math.atan2(dir.x, dir.z));
+    if (hit.kind === 'obstacle' && hit.ob.hp > 0) damageBuilding(game, hit.ob, baseDamage(shooter) * S.dmg * (s.type === 'HE' ? 2 : 1), p, dir);
     splash(game, s, p, null);
     return;
   }
@@ -552,6 +657,15 @@ function hitModules(game, t, b, p, ev, S) {
   }
   if (mods.length) ev.mods = mods;
 }
+
+// 건물 피해: 맞은 자리 기록(화면에서 구멍), HP가 다하면 붕괴 → 낮은 잔해 더미(포탑 높이 시야는 통과)
+function damageBuilding(game, ob, amt, p, dir) {
+  if (ob.collapsed) return;
+  ob.hp = Math.max(0, ob.hp - amt);
+  game.events.push({ type: 'bdmg', i: ob.i, pos: p, dir, hp: ob.hp / ob.maxHp });
+  if (ob.hp <= 0) { collapseBuilding(ob); game.events.push({ type: 'collapse', i: ob.i }); }
+}
+function collapseBuilding(ob) { ob.collapsed = true; ob.hp = 0; ob.h = Math.min(ob.h, 2.2); ob.r *= 0.7; }
 
 function breakObstacle(game, ob, dirYaw) {
   if (ob.fallen) return;
@@ -710,7 +824,15 @@ function moveTank(game, t) {
       const imp = 1.1 * rel / (1 / M + 1 / mo);
       t.vx -= imp / M * nX; t.vz -= imp / M * nZ;
       if (o.alive) { o.vx = (o.vx || 0) + imp / mo * nX; o.vz = (o.vz || 0) + imp / mo * nZ; }
-      t.srv += clamp(rel * 0.05, -0.4, 0.4);
+      // 충돌 흔들림: 두 전차 모두 맞은 방향으로 끄덕이고 기울어짐 (가벼운 쪽이 더 크게)
+      const rock = (tk, dx, dz, k) => {
+        const fx = Math.sin(tk.yaw), fz = Math.cos(tk.yaw), lz = dx * fx + dz * fz, lx = dx * fz - dz * fx;
+        tk.spv += lz * k; tk.srv -= lx * k;
+      };
+      const hard = Math.min(1.2, -rel * 0.09);
+      rock(t, nX, nZ, hard * mo / (M + mo) * 2);
+      if (o.alive) rock(o, -nX, -nZ, hard * M / (M + mo) * 2);
+      if (-rel > 1.2 && game.tick - (t.bumpT || -99) > 30) { t.bumpT = game.tick; game.events.push({ type: 'bump', a: t.id, b: o.id, pos: V((t.x + o.x) / 2, t.y + 1.2, (t.z + o.z) / 2), s: -rel }); }
     }
   }
   t.x = clamp(nx, -LIMIT, LIMIT); t.z = clamp(nz, -LIMIT, LIMIT);
@@ -767,7 +889,7 @@ function stepMG(game, t) {
   if (ms.target == null) { ms.burst = 0; return; }
   if (ms.pause > 0) { ms.pause -= DT; return; }
   ms.burst += DT; ms.cd -= DT;
-  if (ms.burst > 1.5) { ms.burst = 0; ms.pause = 0.8 + game.rand() * 0.8; return; }   // 점사 후 잠깐 멈춤
+  if (ms.burst > mg.burst) { ms.burst = 0; ms.pause = 0.8 + game.rand() * 0.8; return; }   // 점사 후 잠깐 멈춤
   while (ms.cd <= 0) { ms.cd += 1 / mg.rate; mgRound(game, t, game.tanks[ms.target]); }
 }
 function mgRound(game, t, e) {
@@ -831,6 +953,25 @@ function chooseTarget(game, t) {
 
 const AI_RANGE = { tiger: [200, 450], churchill: [120, 330], panther: [180, 420], sherman: [120, 340], t34: [80, 280], cromwell: [60, 240] };
 
+// 두 점 사이 직선에 지나갈 수 없는 장애물(건물·바위·강 등)이 있는지
+function lineBlocked(game, ax, az, bx, bz) {
+  let hit = false;
+  forCells(game, ax, az, bx, bz, o => { if (!hit && !o.breakable && !o.fallen && o.kind !== 'tree' && distToSeg2(o.x, o.z, ax, az, bx, bz) < o.r + 2.5) hit = true; });
+  return hit;
+}
+// 웨이포인트 그래프 최단 경로 (다익스트라): 시작·끝은 가장 가까운 웨이포인트
+function pathTo(game, from, to) {
+  const W = game.map.waypoints, near = p => W.reduce((b, w) => Math.hypot(w.x - p.x, w.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? w : b, W[0]);
+  const s = near(from).id, e = near(to).id, dist = { [s]: 0 }, prev = {}, open = new Set([s]);
+  while (open.size) {
+    let u = null; for (const k of open) if (u == null || dist[k] < dist[u]) u = k;
+    open.delete(u); if (u === e) break;
+    for (const l of game.wp[u].links) { const nd = dist[u] + Math.hypot(game.wp[l].x - game.wp[u].x, game.wp[l].z - game.wp[u].z); if (nd < (dist[l] ?? Infinity)) { dist[l] = nd; prev[l] = u; open.add(l); } }
+  }
+  const path = [e]; while (path[0] !== s && prev[path[0]] != null) path.unshift(prev[path[0]]);
+  return path;
+}
+
 function thinkAI(game, t) {
   const ai = t.ai, inp = t.input;
   inp.fire = false; inp.brake = false;
@@ -847,6 +988,11 @@ function thinkAI(game, t) {
   else {
     let bd = Infinity;
     for (const e of game.tanks) if (e.alive && e.team !== t.team) { const dd = Math.hypot(e.x - t.x, e.z - t.z); if (dd < bd) { bd = dd; goal = e; } }
+    // 루트를 다 왔는데 적이 막힌 곳(강 건너 등)에 있으면 웨이포인트 그래프로 길을 새로 찾음
+    if (goal && bd > 60 && (game.tick + t.id * 7) % 90 === 0 && lineBlocked(game, t.x, t.z, goal.x, goal.z)) {
+      const path = pathTo(game, t, goal);
+      if (path.length > 1) { ai.route = path; ai.wp = 0; ai.retreat = false; goal = game.wp[path[0]]; }
+    }
   }
   if (goal && ai.wp < ai.route.length && Math.hypot(goal.x - t.x, goal.z - t.z) < 15) {
     if (ai.retreat) { ai.retreat = 'hold'; goal = null; } else { ai.wp++; goal = ai.wp < ai.route.length ? game.wp[ai.route[ai.wp]] : goal; }
@@ -954,7 +1100,7 @@ function step(game) {
 }
 
 const Sim = {
-  DT, G, PROPS, TANKS, SHELLS, MGUNS, MG_DEFAULT, mgStats, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
+  DT, G, PROPS, TANKS, collapseBuilding, damageBuilding, SKINS, skinOf, MG_UPG, MG_UPG_MAX, MG_UPG_COST, cleanMgUp, channelCut, bridgeAxis, SHELLS, MGUNS, MG_DEFAULT, mgStats, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
   createGame, step, moveTank, makeAI, peekShell, shellVel, frame, gun, boxes, raycast, predictImpact, los, eye, center, updateSpotting, tankRadius,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;

@@ -83,37 +83,89 @@ function readFrames(c) {
 }
 function kill(c) { c.socket.destroy(); closeClient(c); }
 
-// ── 방 (단계 7: 방 1개. 방 코드·팀 선택은 단계 8) ──
-const room = { players: [], game: null, slotOf: new Map(), hostId: null, nextPid: 1, tick: 0, diff: 'normal', map: 'normandy' };
+// ── 방 여러 개: 접속하면 방 목록을 실시간으로 받고, 방을 만들거나 골라서 들어감. 모두 '출격 준비'를 누르면 시작 ──
+const rooms = new Map(), clients = new Set();
+let nextRoom = 1, nextPid = 1;
 
 const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 16) || '플레이어';
 // 업그레이드 단계 검증 (0~5 정수만). SHORTCUT: 단계를 실제로 벌었는지는 확인 못 함(계정 없음). 계정이 생기면 서버 저장으로 바꿈
 const cleanUpg = u => Object.fromEntries(Object.keys(Sim.UPGRADES).map(k => [k, Math.max(0, Math.min(Sim.UPG_MAX, Math.floor(Number(u && u[k]) || 0)))]));
 const num = (v, lo, hi, def = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 
+function setProfile(c, m) {
+  if (m.name != null) c.name = cleanName(m.name);
+  c.tank = Sim.TANKS[m.tank] ? m.tank : c.tank || 'sherman';
+  c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null;
+  c.mgUp = Sim.cleanMgUp(m.mgUp); c.skin = Sim.skinOf(c.tank, m.skin).id;
+}
+
 function onConnect(c) {
-  c.pid = room.nextPid++;
-  c.name = '플레이어' + c.pid;
-  c.tank = 'sherman';
+  c.pid = nextPid++; c.name = '플레이어' + c.pid; c.tank = 'sherman'; c.room = null; c.ready = false;
   c.inputs = []; c.lastSeq = 0; c.lastInput = null;
+  clients.add(c);
   c.send({ t: 'hello', pid: c.pid });
+  c.send({ t: 'rooms', rooms: roomList() });
+}
+
+function roomList() {
+  return [...rooms.values()].map(r => ({ id: r.id, name: r.name, map: r.map, diff: r.diff, n: r.players.length, max: TEAM_SIZE * 2, state: r.game ? 'battle' : 'lobby',
+    host: (r.players.find(p => p.pid === r.hostId) || {}).name || '' }));
+}
+let roomsDirty = false;
+const pushRooms = () => { roomsDirty = true; };
+setInterval(() => {   // 방 목록은 바뀌었을 때 최대 4번/초 모아서 보냄 (방 밖에 있는 사람에게)
+  if (!roomsDirty) return; roomsDirty = false;
+  const msg = { t: 'rooms', rooms: roomList() };
+  for (const c of clients) if (!c.room) c.send(msg);
+}, 250);
+
+function joinRoom(c, r) {
+  if (r.game) return c.send({ t: 'error', msg: '그 방은 전투 중입니다. 끝나면 들어갈 수 있습니다.' });
+  if (r.players.length >= TEAM_SIZE * 2) return c.send({ t: 'error', msg: '방이 가득 찼습니다 (최대 10명).' });
+  c.room = r; c.ready = false; r.players.push(c);
+  if (!r.hostId) r.hostId = c.pid;
+  assignTeams(r); broadcastLobby(r); pushRooms();
+}
+function leaveRoom(c) {
+  const r = c.room; if (!r) return;
+  c.room = null; c.ready = false;
+  const i = r.players.indexOf(c); if (i >= 0) r.players.splice(i, 1);
+  if (r.game) {
+    // 경기 중 연결 끊김·나감: 그 탱크를 AI가 이어받음
+    const t = r.game.tanks[r.slotOf.get(c.pid)];
+    if (t && !t.ai) { t.name += ' (AI)'; Sim.makeAI(r.game, t, r.diff); r.game.events.push({ type: 'left', tank: t.id }); }
+  }
+  if (!r.players.length) { rooms.delete(r.id); pushRooms(); return; }
+  if (r.hostId === c.pid) r.hostId = r.players[0].pid;
+  if (!r.game) { assignTeams(r); broadcastLobby(r); checkStart(r); }
+  pushRooms();
+  c.send({ t: 'rooms', rooms: roomList() });
 }
 
 function onMessage(c, m) {
-  if (m.t === 'join' && !c.joined) {
-    if (room.game) return c.send({ t: 'error', msg: '경기가 진행 중입니다. 끝난 뒤 접속하세요.' });
-    if (room.players.length >= TEAM_SIZE * 2) return c.send({ t: 'error', msg: '방이 가득 찼습니다 (최대 10명).' });
-    c.joined = true; c.name = cleanName(m.name); c.tank = Sim.TANKS[m.tank] ? m.tank : 'sherman'; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null;
-    room.players.push(c);
-    if (!room.hostId) room.hostId = c.pid;
-    assignTeams(); broadcastLobby();
-  } else if (m.t === 'tank' && c.joined && !room.game && Sim.TANKS[m.tank]) {
-    c.tank = m.tank; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null; broadcastLobby();
-  } else if (m.t === 'start' && c.pid === room.hostId && !room.game) {
-    if (Sim.DIFF[m.diff]) room.diff = m.diff;
-    if (MAPS[m.map]) room.map = m.map;   // 방장이 고른 맵
-    startMatch();
-  } else if (m.t === 'in' && room.game && Array.isArray(m.inputs)) {
+  const r = c.room;
+  if (m.t === 'create' && !r) {
+    setProfile(c, m);
+    const room = { id: nextRoom++, name: cleanName(m.title || `${c.name}의 전장`), players: [], game: null, slotOf: new Map(), hostId: null, tick: 0, diff: 'normal', map: MAPS[m.map] ? m.map : 'normandy', events: [] };
+    rooms.set(room.id, room);
+    joinRoom(c, room);
+  } else if (m.t === 'join' && !r) {
+    setProfile(c, m);
+    const room = rooms.get(Number(m.room)) || (m.room == null ? [...rooms.values()].find(x => !x.game && x.players.length < TEAM_SIZE * 2) : null);
+    if (!room) return c.send({ t: 'error', msg: '방이 없어졌습니다. 목록에서 다시 고르세요.' });
+    joinRoom(c, room);
+  } else if (m.t === 'leave' && r) {
+    leaveRoom(c);
+  } else if (m.t === 'tank' && r && !r.game && Sim.TANKS[m.tank]) {
+    setProfile(c, m); broadcastLobby(r);
+  } else if (m.t === 'ready' && r && !r.game) {
+    c.ready = !!m.on; broadcastLobby(r); checkStart(r);
+  } else if (m.t === 'settings' && r && c.pid === r.hostId && !r.game) {   // 방장만 맵·난이도 변경 → 모두의 준비 해제
+    if (Sim.DIFF[m.diff]) r.diff = m.diff;
+    if (MAPS[m.map]) r.map = m.map;
+    for (const p of r.players) p.ready = false;
+    broadcastLobby(r); pushRooms();
+  } else if (m.t === 'in' && r && r.game && Array.isArray(m.inputs)) {
     for (const i of m.inputs.slice(0, 20)) {
       if (!i || typeof i !== 'object' || !(i.seq > c.lastSeq)) continue;
       c.lastSeq = Math.floor(i.seq);
@@ -127,46 +179,41 @@ function onMessage(c, m) {
   }
 }
 
-function assignTeams() { room.players.forEach((p, i) => { p.team = i % 2 ? 'B' : 'A'; }); }
-function broadcastLobby() {
-  const msg = { t: 'lobby', host: room.hostId, diff: room.diff, players: room.players.map(p => ({ pid: p.pid, name: p.name, tank: p.tank, team: p.team })) };
-  for (const p of room.players) p.send(msg);
+function assignTeams(r) { r.players.forEach((p, i) => { p.team = i % 2 ? 'B' : 'A'; }); }
+function broadcastLobby(r) {
+  const msg = { t: 'lobby', id: r.id, name: r.name, host: r.hostId, diff: r.diff, map: r.map,
+    players: r.players.map(p => ({ pid: p.pid, name: p.name, tank: p.tank, team: p.team, ready: p.ready, skin: p.skin, mg: p.mg })) };
+  for (const p of r.players) p.send(msg);
+}
+function checkStart(r) {
+  if (!r.game && r.players.length && r.players.every(p => p.ready)) startMatch(r);
 }
 
 function closeClient(c) {
   if (!c.open) return;
-  c.open = false;
-  const i = room.players.indexOf(c);
-  if (i < 0) return;
-  room.players.splice(i, 1);
-  if (room.game) {
-    // 경기 중 연결 끊김: 그 탱크를 AI가 이어받음
-    const t = room.game.tanks[room.slotOf.get(c.pid)];
-    if (t) { t.name += ' (AI)'; Sim.makeAI(room.game, t, room.diff); room.game.events.push({ type: 'left', tank: t.id }); }
-    if (!room.players.length) endRoom();
-  }
-  if (room.hostId === c.pid) room.hostId = room.players[0]?.pid ?? null;
-  if (!room.game) { assignTeams(); broadcastLobby(); }
+  c.open = false; clients.delete(c);
+  leaveRoom(c);
 }
 
 // ── 경기 ──
-function startMatch() {
+function startMatch(r) {
   const types = Object.keys(Sim.TANKS), slots = [];
-  room.slotOf.clear();
+  r.slotOf.clear();
   for (const team of ['A', 'B']) {
-    const humans = room.players.filter(p => p.team === team);
+    const humans = r.players.filter(p => p.team === team);
     for (let i = 0; i < TEAM_SIZE; i++) {
       const p = humans[i];
-      if (p) room.slotOf.set(p.pid, slots.length);
-      slots.push(p ? { name: p.name, team, tank: p.tank, ai: false, upg: p.upg, shells: p.shells, mg: p.mg }
-        : { name: `${team === 'A' ? '알파' : '브라보'} AI ${i + 1}`, team, tank: types[Math.floor(Math.random() * types.length)], ai: true, difficulty: room.diff });
+      if (p) r.slotOf.set(p.pid, slots.length);
+      slots.push(p ? { name: p.name, team, tank: p.tank, ai: false, upg: p.upg, shells: p.shells, mg: p.mg, mgUp: p.mgUp, skin: p.skin }
+        : { name: `${team === 'A' ? '알파' : '브라보'} AI ${i + 1}`, team, tank: types[Math.floor(Math.random() * types.length)], ai: true, difficulty: r.diff });
     }
   }
   const seed = Math.floor(Math.random() * 1e6);
-  room.game = Sim.createGame({ map: MAPS[room.map], slots, seed });
-  room.tick = 0;
-  for (const p of room.players) { p.inputs = []; p.lastSeq = 0; p.lastInput = null; p.send({ t: 'start', map: room.map, seed, slots, you: room.slotOf.get(p.pid), diff: room.diff }); }
-  console.log(`경기 시작: 사람 ${room.players.length}명`);
+  r.game = Sim.createGame({ map: MAPS[r.map], slots, seed });
+  r.tick = 0; r.events = [];
+  for (const p of r.players) { p.inputs = []; p.lastSeq = 0; p.lastInput = null; p.send({ t: 'start', map: r.map, seed, slots, you: r.slotOf.get(p.pid), diff: r.diff }); }
+  console.log(`[방 ${r.id}] 경기 시작: 사람 ${r.players.length}명, 맵 ${r.map}`);
+  pushRooms();
 }
 
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -177,10 +224,10 @@ function packTank(t) {
     Sim.MOD_KEYS.reduce((m, k, i) => m + t.mod[k] * 3 ** i, 0), t.mgDown > 0 ? 1 : 0];  // [27] 전차장 부상  // [26] 부품 상태 (3진수)  // [19~25] 물리 상태 (클라이언트 예측 재조정용)
 }
 
-function serverStep() {
-  const g = room.game;
-  for (const p of room.players) {
-    const t = g.tanks[room.slotOf.get(p.pid)];
+function serverStep(r) {
+  const g = r.game;
+  for (const p of r.players) {
+    const t = g.tanks[r.slotOf.get(p.pid)];
     if (!t || t.ai) continue;
     const inp = p.inputs.shift() || p.lastInput;   // 이번 스텝 입력이 없으면 직전 입력 유지
     if (!inp) continue;
@@ -189,28 +236,26 @@ function serverStep() {
     if (inp.shell) inp.shell = null; // 탄종 교체는 한 번만
   }
   Sim.step(g);
-  room.tick++;
-  if (!room.events) room.events = [];
-  room.events.push(...g.events.splice(0));
-  if (room.tick % SNAP_EVERY === 0 || g.state === 'ended') {
-    const tanks = g.tanks.map(packTank), events = room.events.splice(0);
-    for (const p of room.players) {
-      const me = g.tanks[room.slotOf.get(p.pid)];
-      // SHORTCUT: 발견되지 않은 적 위치도 전송함(월핵 방지 없음). 필요하면 vis 기준으로 걸러서 전송
-      p.send({ t: 'snap', tick: room.tick, ack: p.ackSeq || 0, state: g.state, clock: r2(g.clock), tanks, events,
+  r.tick++;
+  r.events.push(...g.events.splice(0));
+  if (r.tick % SNAP_EVERY === 0 || g.state === 'ended') {
+    const tanks = g.tanks.map(packTank), events = r.events.splice(0);
+    for (const p of r.players) {
+      const me = g.tanks[r.slotOf.get(p.pid)];
+      if (!me) continue;
+      // SHORTCUT: 발견되지 않은 적 위치도 전송함 (적 위치 항상 표시 기능에 필요)
+      p.send({ t: 'snap', tick: r.tick, ack: p.ackSeq || 0, state: g.state, clock: r2(g.clock), tanks, events,
         vis: [...g.visible[me.team]], ammo: me.ammo, mt: me.modT });
     }
   }
   if (g.state === 'ended') {
     const stats = g.tanks.map(t => ({ ...t.stats, name: t.name }));
-    for (const p of room.players) p.send({ t: 'end', result: g.result, stats });
-    console.log('경기 종료:', g.result);
-    endRoom();
+    for (const p of r.players) p.send({ t: 'end', result: g.result, stats });
+    console.log(`[방 ${r.id}] 경기 종료:`, g.result);
+    r.game = null; r.events = [];
+    for (const p of r.players) p.ready = false;
+    assignTeams(r); broadcastLobby(r); pushRooms();
   }
-}
-function endRoom() {
-  room.game = null; room.events = [];
-  assignTeams(); broadcastLobby();
 }
 
 // 60Hz 고정 스텝 (setInterval 오차를 누적 시간으로 보정)
@@ -218,9 +263,10 @@ let last = process.hrtime.bigint(), acc = 0;
 setInterval(() => {
   const now = process.hrtime.bigint();
   acc += Number(now - last) / 1e9; last = now;
-  if (!room.game) { acc = 0; return; }
+  const live = [...rooms.values()].filter(r => r.game);
+  if (!live.length) { acc = 0; return; }
   let n = 0;
-  while (acc >= Sim.DT && n < 10 && room.game) { serverStep(); acc -= Sim.DT; n++; }
+  while (acc >= Sim.DT && n < 10) { for (const r of live) if (r.game) serverStep(r); acc -= Sim.DT; n++; }
   if (n === 10) acc = 0;
 }, 4);
 

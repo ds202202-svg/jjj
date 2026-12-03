@@ -135,6 +135,15 @@
   #markers .tm { position: absolute; transform: translate(-50%, -100%); font-size: 12px; white-space: nowrap; text-align: center; }
   #markers .tm.enemy { color: var(--enemy); }
   #markers .tm.ally { color: var(--ally); }
+  #markers .tm.hidden-e { opacity: .6; }
+  #skinList { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #skinList .sk { position: relative; border: 1px solid #2c2d24; background: #1d1e18; padding: 3px; cursor: pointer; text-align: center; font-size: 11px; color: #cfc6a8; }
+  #skinList .sk img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; filter: saturate(.9); }
+  #skinList .sk.sel { border-color: #e0a92a; box-shadow: 0 0 0 1px #e0a92a inset; }
+  #skinList .sk.locked img { filter: grayscale(.6) brightness(.6); }
+  #skinList .sk .pr { display: block; color: #e0c16a; font-size: 10px; }
+  .mgup { margin-top: 6px; border-top: 1px dashed #4a4a3a; padding-top: 6px; }
+  .mgup .upg { font-size: 12px; }
   #markers .tm i { display: block; width: 0; height: 0; margin: 2px auto 0; border: 6px solid transparent; border-top-color: currentColor; }
   #top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; font-size: 18px; background: rgba(0,0,0,.45); padding: 4px 16px; border-radius: 4px; }
   #cntA { color: var(--ally); } #cntB { color: var(--enemy); }
@@ -266,6 +275,18 @@
   .mpBox { position: absolute; top: 74px; right: 386px; z-index: 2; padding: 6px 14px; max-width: 520px; }
   .mpBox summary { color: var(--khaki); font-weight: 400; font-size: 13px; letter-spacing: 1px; }
   .mpBox[open] { padding-bottom: 12px; }
+  body.inroom .mpBox { top: auto; bottom: 140px; max-width: 470px; opacity: .93; }
+  body.inroom #lobbyTable td { padding: 2px 6px; }
+  #roomList { margin-top: 8px; max-height: 190px; overflow: auto; display: grid; gap: 4px; }
+  #roomList .room { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 8px; background: #1b1c16; border: 1px solid #34352a; font-size: 13px; color: #d8cfb2; }
+  #roomList .room small { color: #9a9378; display: block; }
+  #roomList .room .n { font-family: var(--stencil); color: #e0c16a; }
+  #roomList .room.battle { opacity: .6; }
+  #roomList .empty { font-size: 12px; color: #8a846c; padding: 6px 2px; }
+  #menu .deploy.readyOn { background: linear-gradient(180deg, #4d7a32, #2c4a1c) !important; color: #e8ffd8 !important; }
+  #lobbyTable td.rd { color: #8fd16a; font-weight: 700; } #lobbyTable td.nr { color: #9a9378; }
+  .mpAddrBox { margin-top: 6px; } .mpAddrBox summary { cursor: pointer; }
+  body.inroom .hg-left, body.inroom .hg-right { opacity: .92; }
   .mp input { border-radius: 0; background: #17180f; border-color: #0e0f0a; }
   /* 포탄·기관총 선택 창 */
   .panel.plate { border-radius: 0; }
@@ -300,22 +321,30 @@
   </div>
   <div class="hg-right plate">
     <div id="tankInfo"></div>
-    <h2 class="stencil" style="margin-top:16px">정비 · 개량</h2>
+    <h2 class="stencil" style="margin-top:14px">도색 · 위장</h2>
+    <div id="skinList"></div>
+    <h2 class="stencil" style="margin-top:14px">정비 · 개량</h2>
     <div id="upgList"></div>
   </div>
-  <details class="mpBox plate">
-    <summary class="stencil">멀티플레이</summary>
-    <div class="help" style="margin:6px 0 0;font-size:12px">같은 네트워크의 친구와 · 서버 실행: node server.js</div>
-    <div class="mp" style="margin-top:8px">
-      <input id="mpName" placeholder="닉네임" maxlength="16">
-      <input id="mpAddr" placeholder="서버 주소 예: 192.168.0.10:8080">
-      <button id="mpJoin">접속</button>
+  <details class="mpBox plate" id="mpBox" open>
+    <summary class="stencil">멀티플레이 <span id="mpStatus" class="help" style="margin-left:6px"></span></summary>
+    <div id="roomBrowse">
+      <div class="mp" style="margin-top:8px">
+        <input id="mpName" placeholder="닉네임" maxlength="16">
+        <button id="mpCreate">방 만들기</button>
+        <button id="mpQuick">빠른 참여</button>
+      </div>
+      <div id="roomList"></div>
+      <details class="mpAddrBox"><summary class="help">다른 서버에 접속</summary>
+        <div class="mp"><input id="mpAddr" placeholder="서버 주소 예: 192.168.0.10:8080"><button id="mpJoin">접속</button></div>
+      </details>
       <span id="mpMsg" class="help"></span>
     </div>
     <div id="lobby" class="hidden">
+      <div id="lobbyTitle" class="stencil" style="margin:8px 0 4px;color:#e9dfc4"></div>
       <table id="lobbyTable"></table>
-      <div class="help">선택한 전차와 업그레이드로 출전합니다. 빈자리는 AI가 채웁니다.</div>
-      <div class="btns"><button id="mpStart" class="big">경기 시작</button><button id="mpLeave">나가기</button></div>
+      <div class="help">모두 <b>출격 준비</b>를 누르면 시작합니다. 빈자리는 AI가 채웁니다. 맵·숙련도는 방장이 정합니다.</div>
+      <div class="btns"><button id="mpLeave">방 나가기</button></div>
     </div>
   </details>
   <div class="hg-console">
@@ -445,22 +474,22 @@ function rng(seed) { let s = Math.abs(Math.floor(seed)) % 2147483646 + 1; return
 // armor: 차체 [전/측/후] mm, slope: 전면 경사(°). tArmor: 포탑. gun.pen: AP 0m 관통력(mm), vel: AP 탄속(m/s)
 // hull: [폭, 높이, 길이] m, tur: [폭, 높이, 길이, 차체 위 z 위치]
 const TANKS = {
-  sherman:   { name: 'M4A3 셔먼',  nation: 'us', role: '균형형',   mass: 31, climb: 30, hp: 800,  speed: 48, reverse: 18, accel: 4.0, turn: 40, turret: 24, reload: 4.5, ammo: 71,
+  sherman:   { name: 'M4A3 셔먼',  nation: 'us', role: '균형형',   mass: 31, climb: 30, hp: 800,  speed: 48, reverse: 18, accel: 4.0, turn: 40, turret: 24, reload: 3.4, ammo: 71,
     armor: { front: 63, side: 38, rear: 38, slope: 47 }, tArmor: { front: 76, side: 51, rear: 51 },
     gun: { cal: 76, pen: 125, vel: 790, len: 4.2, brake: false }, hull: [2.6, 1.2, 5.9], tur: [2.2, 0.9, 2.4, -0.2], shape: 'round' },
-  t34:       { name: 'T-34/85',    nation: 'su', role: '기동형',   mass: 32, climb: 32, hp: 700,  speed: 55, reverse: 15, accel: 4.5, turn: 42, turret: 20, reload: 5.2, ammo: 56,
+  t34:       { name: 'T-34/85',    nation: 'su', role: '기동형',   mass: 32, climb: 32, hp: 700,  speed: 55, reverse: 15, accel: 4.5, turn: 42, turret: 20, reload: 3.9, ammo: 56,
     armor: { front: 45, side: 45, rear: 40, slope: 60 }, tArmor: { front: 90, side: 75, rear: 52 },
     gun: { cal: 85, pen: 140, vel: 800, len: 4.6, brake: false }, hull: [3.0, 1.1, 6.1], tur: [2.3, 0.8, 2.7, 0.3], shape: 'round' },
-  tiger:     { name: '티거 I',     nation: 'de', role: '중장갑',   mass: 57, climb: 28, hp: 1100, speed: 38, reverse: 12, accel: 3.0, turn: 30, turret: 16, reload: 6.0, ammo: 92,
+  tiger:     { name: '티거 I',     nation: 'de', role: '중장갑',   mass: 57, climb: 28, hp: 1100, speed: 38, reverse: 12, accel: 3.0, turn: 30, turret: 16, reload: 4.5, ammo: 92,
     armor: { front: 100, side: 80, rear: 80, slope: 10 }, tArmor: { front: 100, side: 80, rear: 80 },
     gun: { cal: 88, pen: 165, vel: 810, len: 5.0, brake: true }, hull: [3.4, 1.3, 6.3], tur: [2.7, 1.0, 3.0, 0.0], shape: 'box' },
-  panther:   { name: '판터',       nation: 'de', role: '고관통',   mass: 45, climb: 30, hp: 900,  speed: 46, reverse: 12, accel: 3.5, turn: 32, turret: 20, reload: 4.5, ammo: 79,
+  panther:   { name: '판터',       nation: 'de', role: '고관통',   mass: 45, climb: 30, hp: 900,  speed: 46, reverse: 12, accel: 3.5, turn: 32, turret: 20, reload: 3.4, ammo: 79,
     armor: { front: 80, side: 50, rear: 40, slope: 55 }, tArmor: { front: 100, side: 45, rear: 45 },
     gun: { cal: 75, pen: 185, vel: 925, len: 5.6, brake: true }, hull: [3.3, 1.2, 6.9], tur: [2.4, 0.9, 2.8, 0.2], shape: 'box' },
-  churchill: { name: '처칠 VII',   nation: 'uk', role: '최중장갑', mass: 40, climb: 35, hp: 1200, speed: 20, reverse: 10, accel: 2.5, turn: 25, turret: 14, reload: 4.5, ammo: 84,
+  churchill: { name: '처칠 VII',   nation: 'uk', role: '최중장갑', mass: 40, climb: 35, hp: 1200, speed: 20, reverse: 10, accel: 2.5, turn: 25, turret: 14, reload: 3.4, ammo: 84,
     armor: { front: 152, side: 95, rear: 50, slope: 0 }, tArmor: { front: 152, side: 95, rear: 95 },
     gun: { cal: 75, pen: 95, vel: 620, len: 3.8, brake: false }, hull: [3.25, 1.4, 7.4], tur: [2.2, 1.0, 2.2, 0.4], shape: 'box' },
-  cromwell:  { name: '크롬웰',     nation: 'uk', role: '경전차',   mass: 28, climb: 30, hp: 600,  speed: 64, reverse: 22, accel: 5.0, turn: 48, turret: 26, reload: 3.8, ammo: 64,
+  cromwell:  { name: '크롬웰',     nation: 'uk', role: '경전차',   mass: 28, climb: 30, hp: 600,  speed: 64, reverse: 22, accel: 5.0, turn: 48, turret: 26, reload: 2.8, ammo: 64,
     armor: { front: 76, side: 63, rear: 32, slope: 0 }, tArmor: { front: 76, side: 63, rear: 57 },
     gun: { cal: 75, pen: 95, vel: 620, len: 3.8, brake: false }, hull: [2.9, 1.1, 6.4], tur: [2.3, 0.9, 2.2, 0.3], shape: 'box' },
 };
@@ -507,8 +536,58 @@ const UPGRADES = {
   gun:    { name: '주포 개량',     desc: '관통력 +4%, 탄속 +2% (단계당)' },
   reload: { name: '장전수 훈련',   desc: '재장전 시간 -4% (단계당)' },
   turret: { name: '포탑 구동장치', desc: '포탑 선회 +8%, 차체 선회 +4% (단계당)' },
-  mgun:   { name: '기관총 개량',   desc: '기관총 피해 +10%, 정확도 +10%, 사거리 +5% (단계당)' },
 };
+
+// ── 기관총 개량 (기관총마다 따로, 0~3단계) ──
+const MG_UPG = {
+  barrel: { name: '중총열',     desc: '피해 +10% (단계당)' },
+  feed:   { name: '급탄 장치',  desc: '발사 속도 +10% (단계당)' },
+  sight:  { name: '조준기',     desc: '정확도 +12%, 사거리 +6% (단계당)' },
+  belt:   { name: '탄띠 확장',  desc: '한 번에 오래 쏨 (점사 +0.4초, 단계당)' },
+};
+const MG_UPG_MAX = 3, MG_UPG_COST = [800, 1800, 3500];
+function cleanMgUp(u) { return Object.fromEntries(Object.keys(MG_UPG).map(k => [k, Math.max(0, Math.min(MG_UPG_MAX, Math.floor(Number(u && u[k]) || 0)))])); }
+
+// ── 도색(스킨): 전차마다 4종. base 바탕색, blobs 얼룩, stripes 줄무늬, poly 각진 위장, wash 겨울 백색 칠, dots 점 ──
+const SKINS = {
+  sherman: [
+    { id: 'std', name: '올리브 드랩', cost: 0, base: '#5a6232' },
+    { id: 'normandy', name: '노르망디 위장', cost: 2500, base: '#5a6232', blobs: [['#2a2a22', 16, 20], ['#6f6248', 10, 18]] },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#5a6232', wash: '#e4e6e2' },
+    { id: 'desert', name: '사막 모래색', cost: 3500, base: '#b9a274', blobs: [['#8a7552', 10, 26]] },
+  ],
+  t34: [
+    { id: 'std', name: '4BO 녹색', cost: 0, base: '#4b5731' },
+    { id: 'winter', name: '겨울 백색 칠', cost: 2500, base: '#4b5731', wash: '#e8eae6' },
+    { id: 'stripe', name: '3색 줄무늬', cost: 3000, base: '#4b5731', stripes: [['#6b5638', 7, 34], ['#2b2c22', 6, 22]] },
+    { id: 'guards', name: '근위대 붉은 별', cost: 4500, base: '#3f4a2a', poly: [['#565d38', 14, 40]], dots: '#7a2a1e' },
+  ],
+  tiger: [
+    { id: 'std', name: '3색 얼룩', cost: 0, base: '#b39f6b', blobs: [['#5c6440', 9, 26], ['#6e4b33', 6, 22]] },
+    { id: 'gray', name: '초기형 회색', cost: 2500, base: '#5c6066' },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#b39f6b', wash: '#e6e6e0' },
+    { id: 'ambush', name: '매복 위장', cost: 5000, base: '#b39f6b', blobs: [['#53603b', 18, 24], ['#6b4630', 14, 20]], dots: '#c8b57c' },
+  ],
+  panther: [
+    { id: 'std', name: '매복 위장', cost: 0, base: '#b8a46c', blobs: [['#53603b', 20, 26], ['#6b4630', 16, 22]], dots: '#56623c' },
+    { id: 'yellow', name: '단색 다크옐로', cost: 2000, base: '#c4ad6e' },
+    { id: 'stripe', name: '줄무늬 위장', cost: 3500, base: '#b8a46c', stripes: [['#53603b', 10, 18], ['#6b4630', 8, 14]] },
+    { id: 'night', name: '야간 위장', cost: 5000, base: '#3f4530', poly: [['#6b4630', 12, 36], ['#b8a46c', 10, 20]] },
+  ],
+  churchill: [
+    { id: 'std', name: '영국 갈색 녹색', cost: 0, base: '#625e3c' },
+    { id: 'caunter', name: '캔터 위장', cost: 3000, base: '#b5ad8a', poly: [['#6c7058', 8, 60], ['#454a3c', 6, 40]] },
+    { id: 'mickey', name: '미키마우스 위장', cost: 3500, base: '#625e3c', blobs: [['#2e2e28', 14, 30]] },
+    { id: 'winter', name: '겨울 백색 칠', cost: 3000, base: '#625e3c', wash: '#e2e4de' },
+  ],
+  cromwell: [
+    { id: 'std', name: 'SCC 15 올리브', cost: 0, base: '#625e3c' },
+    { id: 'desert', name: '사막 라이트스톤', cost: 2500, base: '#c4b38a', blobs: [['#9c8a62', 8, 30]] },
+    { id: 'disrupt', name: '분할 위장', cost: 3500, base: '#625e3c', poly: [['#2f2f28', 12, 38]] },
+    { id: 'stripe', name: '줄무늬 위장', cost: 4000, base: '#6b6a44', stripes: [['#3a3a2e', 9, 20]] },
+  ],
+};
+const skinOf = (type, id) => (SKINS[type] || []).find(s => s.id === id) || (SKINS[type] || [])[0];
 
 // ── 전차장 기관총 (가까이 온 적에게 자동 점사) ──
 // dmg: 한 발 피해, rate: 초당 발수, range: 사거리(m), spread: 산포(°), wound: 명중 시 상대 전차장 부상 확률, cost: 구매 가격
@@ -521,9 +600,9 @@ const MGUNS = {
   bren:  { name: '브렌',     cal: '.303구경 (7.7mm)',  nation: 'uk', dmg: 1.0, rate: 8,  range: 160, spread: 0.9, wound: 0.012, cost: 1500 },
 };
 const MG_DEFAULT = { us: 'm2', su: 'dt', de: 'mg34', uk: 'bren' };   // 국적 기본 장비 (무료)
-function mgStats(type, level) {
-  const b = MGUNS[type], L = Math.max(0, Math.min(5, Math.floor(level || 0)));
-  return { type, dmg: b.dmg * (1 + 0.1 * L), rate: b.rate, range: b.range * (1 + 0.05 * L), spread: b.spread * (1 - 0.1 * L), wound: b.wound };
+function mgStats(type, up) {
+  const b = MGUNS[type], u = cleanMgUp(up);
+  return { type, dmg: b.dmg * (1 + 0.1 * u.barrel), rate: b.rate * (1 + 0.1 * u.feed), range: b.range * (1 + 0.06 * u.sight), spread: b.spread * (1 - 0.12 * u.sight), wound: b.wound, burst: 1.5 + 0.4 * u.belt };
 }
 const UPG_MAX = 5, UPG_COST = [1000, 2000, 3500, 5500, 8000];
 // 업그레이드를 반영한 전차 수치 (원본은 건드리지 않음)
@@ -547,11 +626,23 @@ const DIFF = {
 
 // ── 지형 ──
 // SHORTCUT: 높이맵 PNG 대신 수식(파형 + 언덕 + 평탄화). file:// 에서 이미지 픽셀을 읽을 수 없기 때문
+// 수로(강·협곡): 선을 따라 땅을 파냄. w: 바닥 폭, bank: 비탈 폭, depth: 깊이. 다리 자리는 메워 둑길로 만듦
+function polyDist(pts, x, z) { let d = Infinity; for (let i = 1; i < pts.length; i++) d = Math.min(d, distToSeg2(x, z, ...pts[i - 1], ...pts[i])); return d; }
+function bridgeAxis(b) { const dx = Math.sin(b.rot) * b.len / 2, dz = Math.cos(b.rot) * b.len / 2; return [b.x - dx, b.z - dz, b.x + dx, b.z + dz]; }
+function channelCut(c, bridges, x, z) {
+  const d = polyDist(c.pts, x, z), hw = c.w / 2;
+  if (d > hw + c.bank) return 0;
+  const t = d < hw ? 1 : 1 - (d - hw) / c.bank, f = t * t * (3 - 2 * t);
+  let fill = 0;
+  if (c.water) for (const b of bridges || []) { const bd = distToSeg2(x, z, ...bridgeAxis(b)); if (bd < b.w / 2 + 5) fill = Math.max(fill, bd < b.w / 2 ? 1 : 1 - (bd - b.w / 2) / 5); }
+  return c.depth * f * (1 - fill);
+}
 function heightFn(terrain) {
   const raw = (x, z) => {
     let h = 0;
     for (const [a, fx, fz, ph] of terrain.waves) h += a * Math.sin(x * fx + ph) * Math.cos(z * fz + ph * 0.7);
     for (const [hx, hz, r, hh] of terrain.hills) h += hh * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
+    for (const c of terrain.channels || []) h -= channelCut(c, terrain.bridges, x, z);
     return h;
   };
   const flats = (terrain.flats || []).map(([x, z, r]) => [x, z, r, raw(x, z)]);
@@ -573,8 +664,11 @@ const PROPS = {
   sandbag: { r: 0.9, h: 0.9, breakable: true }, wreck: { r: 3.2, h: 2.4, breakable: false },
   grave: { r: 0.35, h: 0.9, breakable: true }, hedgehog: { r: 1.0, h: 1.3, breakable: false }, truck: { r: 3.0, h: 2.8, breakable: false },
   cart: { r: 1.4, h: 1.6, breakable: true }, tent: { r: 2.2, h: 2.4, breakable: true }, well: { r: 1.2, h: 1.6, breakable: false },
-  sign: { r: 0.3, h: 2.4, breakable: true },
+  sign: { r: 0.3, h: 2.4, breakable: true }, water: { r: 6, h: 1.5, breakable: false }, soldier: { r: 0.35, h: 1.8, breakable: true },
+  gun: { r: 1.6, h: 1.6, breakable: true }, post: { r: 0.6, h: 1.4, breakable: true }, logs: { r: 1.8, h: 1.3, breakable: true },
 };
+// 건물 내구도: 면적(m²)당 HP, 최대값. 0이 되면 무너져 낮은 잔해 더미가 됨
+const BUILD_HP = { house: [18, 2200], barn: [14, 1800], church: [16, 3400], ruin: [20, 2600] };
 const CELL = 16, OFF = 520, NCELL = Math.ceil(OFF * 2 / CELL);
 
 function distToSeg2(px, pz, ax, az, bx, bz) {
@@ -584,7 +678,7 @@ function distToSeg2(px, pz, ax, az, bx, bz) {
 }
 
 function buildWorld(map) {
-  const height = heightFn(map.terrain);
+  const height = heightFn({ ...map.terrain, bridges: map.bridges });
   const R = rng(map.seed || 1);
   const obstacles = [];
   const wp = Object.fromEntries(map.waypoints.map(w => [w.id, w]));
@@ -596,8 +690,25 @@ function buildWorld(map) {
   const clearOfHouses = (x, z, m) => obstacles.every(o => o.kind === 'tree' || o.kind === 'bush' || Math.hypot(x - o.x, z - o.z) > o.r + m);
   const addOb = (o) => { o.i = obstacles.length; o.y = height(o.x, o.z); o.fallen = false; obstacles.push(o); };
 
-  for (const o of map.buildings) addOb({ kind: o.type, x: o.x, z: o.z, rot: o.rot || 0, w: o.w || 8, d: o.d || 8, h: o.h || 7, r: Math.hypot(o.w || 8, o.d || 8) / 2, breakable: false, s: 1 });
+  for (const o of map.buildings) {
+    const w = o.w || 8, d = o.d || 8, [k, cap] = BUILD_HP[o.type] || [16, 2000], hp = Math.min(cap, Math.round(w * d * k));
+    addOb({ kind: o.type, x: o.x, z: o.z, rot: o.rot || 0, w, d, h: o.h || 7, r: Math.hypot(w, d) / 2, breakable: false, s: 1, hp, maxHp: hp });
+  }
   const prop = (kind, x, z, rot, extra) => addOb({ kind, x, z, rot: rot ?? R() * 6.28, s: 1, ...PROPS[kind], ...extra });
+  // 강물: 물길을 따라 지나갈 수 없는 원기둥 (다리 위는 비움). 시야·포탄 궤적은 물 위로 통과
+  for (const c of map.terrain.channels || []) {
+    if (!c.water) continue;
+    for (let i = 1; i < c.pts.length; i++) {
+      const [x1, z1] = c.pts[i - 1], [x2, z2] = c.pts[i], L = Math.hypot(x2 - x1, z2 - z1), n = Math.ceil(L / 5);
+      for (let k = 0; k < n; k++) {
+        const x = x1 + (x2 - x1) * k / n, z = z1 + (z2 - z1) * k / n;
+        if (Math.abs(x) > 420 || Math.abs(z) > 420) continue;
+        if ((map.bridges || []).some(b => distToSeg2(x, z, ...bridgeAxis(b)) < b.w / 2 + c.w / 2 + 2)) continue;
+        addOb({ kind: 'water', x, z, rot: 0, s: 1, r: c.w / 2 + 1.5, h: c.depth * 0.6, breakable: false });
+      }
+    }
+  }
+  for (const [x, z, sc] of map.boulders || []) addOb({ kind: 'rock', x, z, s: sc, r: sc * 0.9, h: sc * 1.2, rot: R() * 6.28, breakable: false });
   for (const o of map.props || []) prop(o.type, o.x, o.z, o.rot, o.tank ? { tank: o.tank } : null);
   const line = (pts, kind, step) => {
     for (let i = 1; i < pts.length; i++) {
@@ -622,24 +733,27 @@ function buildWorld(map) {
     }
   }
   const tree = (x, z) => { const s = 0.8 + R() * 0.6; addOb({ kind: 'tree', x, z, s, r: 0.5 * s, h: 9 * s, rot: R() * 6.28, breakable: true, leaf: R() < 0.4 ? 'oak' : 'pine' }); };
-  for (const [cx, cz, w, d, n] of map.forests) {
+  // 무작위 배치도 점대칭으로: 짝(중심이 원점 대칭인 영역)이 있으면 같은 자리를 뒤집어 함께 놓아 양 팀 엄폐를 똑같이
+  const ok2 = (x, z, pr, hr) => clearOfPaths(x, z, pr) && clearOfHouses(x, z, hr) && clearOfPaths(-x, -z, pr) && clearOfHouses(-x, -z, hr);
+  const paired = (list, key) => { const used = new Set(), out = []; list.forEach((a, i) => { if (used.has(i)) return; const [ax, az] = key(a); const j = list.findIndex((b, k) => k > i && !used.has(k) && key(b)[0] === -ax && key(b)[1] === -az); if (j >= 0) used.add(j); out.push([a, j >= 0]); }); return out; };
+  for (const [[cx, cz, w, d, n], mir] of paired(map.forests, f => f)) {
     for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
       const x = cx + (R() - 0.5) * w, z = cz + (R() - 0.5) * d;
-      if (!clearOfPaths(x, z, 9) || !clearOfHouses(x, z, 3)) continue;
-      tree(x, z); k++;
+      if (mir ? !ok2(x, z, 9, 3) : !clearOfPaths(x, z, 9) || !clearOfHouses(x, z, 3)) continue;
+      tree(x, z); if (mir) { const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, i: undefined }); } k++;
     }
   }
   for (let k = 0, tries = 0; k < map.scatterTrees && tries < 5000; tries++) {
     const x = (R() * 2 - 1) * 380, z = (R() * 2 - 1) * 380;
-    if (!clearOfPaths(x, z, 10) || !clearOfHouses(x, z, 4)) continue;
-    tree(x, z); k++;
+    if (!ok2(x, z, 10, 4)) continue;
+    tree(x, z); const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, i: undefined }); k += 2;
   }
-  for (const sc of map.scatter || []) {
+  for (const [sc, mir] of paired(map.scatter || [], a => [a.area[0], a.area[1]])) {
     const [cx, cz, w, d] = sc.area;
     for (let k = 0, tries = 0; k < sc.n && tries < sc.n * 20; tries++) {
       const x = cx + (R() - 0.5) * w, z = cz + (R() - 0.5) * d;
-      if (!clearOfPaths(x, z, 7) || !clearOfHouses(x, z, 2)) continue;
-      prop(sc.type, x, z); k++;
+      if (mir ? !ok2(x, z, 7, 2) : !clearOfPaths(x, z, 7) || !clearOfHouses(x, z, 2)) continue;
+      prop(sc.type, x, z); if (mir) { const t = obstacles[obstacles.length - 1]; addOb({ ...t, x: -x, z: -z, rot: t.rot + Math.PI, i: undefined }); } k++;
     }
   }
   for (const [x1, z1, x2, z2] of map.hedges) {
@@ -651,10 +765,26 @@ function buildWorld(map) {
   }
   for (let k = 0, tries = 0; k < map.rocks && tries < 5000; tries++) {
     const x = (R() * 2 - 1) * 380, z = (R() * 2 - 1) * 380;
-    if (!clearOfPaths(x, z, 14) || !clearOfHouses(x, z, 4)) continue;
-    const s = 1.5 + R() * 2.5;
-    addOb({ kind: 'rock', x, z, s, r: s * 0.9, h: s * 1.2, rot: R() * 6.28, breakable: false }); k++;
+    if (!ok2(x, z, 14, 4)) continue;
+    const s = 1.5 + R() * 2.5, rot = R() * 6.28;
+    addOb({ kind: 'rock', x, z, s, r: s * 0.9, h: s * 1.2, rot, breakable: false }); addOb({ kind: 'rock', x: -x, z: -z, s, r: s * 0.9, h: s * 1.2, rot: rot + Math.PI, breakable: false }); k += 2;
   }
+
+  // 보병: 참호 속 병사·대전차포 진지·천막/트럭 옆 병사 (RNG를 쓰지 않아 다른 배치는 그대로)
+  const face = (x, z) => Math.atan2(-x, -z);                                    // 맵 중앙(적 방향)을 바라봄
+  for (const tr of map.trenches || []) {
+    tr.forEach(([x, z], i) => { if (i % 2 === 0 || i === tr.length - 1) prop('soldier', x, z, face(x, z), { pose: (i + 1) % 3 === 0 ? 2 : 1, side: x + z < 0 ? 0 : 1 }); });
+    const [ax, az] = tr[0], [bx, bz] = tr[1], L = Math.hypot(bx - ax, bz - az) || 1, gx = ax - (bx - ax) / L * 7, gz = az - (bz - az) / L * 7;
+    if (clearOfPaths(gx, gz, 6)) {
+      prop('gun', gx, gz, face(gx, gz));
+      [[-1.9, -0.3, 2], [1.9, -0.8, 0], [0, -3.6, 3]].forEach(([dx, dz, pose]) => { const c = Math.cos(face(gx, gz)), sn = Math.sin(face(gx, gz)); prop('soldier', gx + dx * c + dz * sn, gz - dx * sn + dz * c, face(gx, gz) + (pose === 3 ? 2.6 : 0), { pose, side: gx + gz < 0 ? 0 : 1 }); });
+    }
+  }
+  obstacles.filter(o => o.kind === 'tent' || o.kind === 'truck').forEach((o, i) => {
+    if (i % 2) return;
+    const x = o.x + Math.cos(o.rot) * 3.5, z = o.z - Math.sin(o.rot) * 3.5;
+    if (clearOfPaths(x, z, 4)) prop('soldier', x, z, o.rot + 1.2 + i, { pose: i % 4 === 0 ? 3 : 0, side: x + z < 0 ? 0 : 1 });
+  });
 
   const cells = new Array(NCELL * NCELL);
   for (const o of obstacles) {
@@ -783,7 +913,7 @@ function los(game, from, to) {
   for (let s = 4; s < L - 3; s += 4) if (from.y + dir.y * s < game.height(from.x + dir.x * s, from.z + dir.z * s) + 0.2) return false;
   let trees = 0, blocked = false;
   forCells(game, from.x, from.z, to.x, to.z, ob => {
-    if (blocked || ob.fallen || ob.kind === 'bush') return;
+    if (blocked || ob.fallen || ob.kind === 'bush' || ob.kind === 'water') return;
     if (ob.kind === 'tree') { if (distToSeg2(ob.x, ob.z, from.x, from.z, to.x, to.z) < 2.5) trees++; }
     else if (segCircle(from, dir, L, ob, ob.r * 0.8) != null) blocked = true;
   });
@@ -812,7 +942,7 @@ function makeTank(game, id, slot, index) {
     x: sp[0], z: sp[1], y: 0, yaw: sp[2], v: 0, ty: 0, gp: 0, up: V(0, 1, 0), vel: V(),
     vx: 0, vz: 0, w: 0, sp: 0, spv: 0, sr: 0, srv: 0,   // 평면 속도, 선회 각속도, 서스펜션 피치·롤과 그 속도
     hp: d.hp, alive: true, reload: 0, shell: loadout[0], loadout, ammo, fire: 0, track: 0, ammoRack: false,
-    mg: mgStats(MGUNS[slot.mg] ? slot.mg : MG_DEFAULT[d.nation], slot.upg && slot.upg.mgun), mgs: { cd: 0, burst: 0, pause: 0, target: null }, mgDown: 0,
+    mg: mgStats(MGUNS[slot.mg] ? slot.mg : MG_DEFAULT[d.nation], slot.mgUp), skin: slot.skin ? skinOf(slot.tank, slot.skin).id : slot.ai ? SKINS[slot.tank][Math.floor(game.rand() * SKINS[slot.tank].length)].id : 'std', mgs: { cd: 0, burst: 0, pause: 0, target: null }, mgDown: 0,
     mod: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), modT: Object.fromEntries(MOD_KEYS.map(k => [k, 0])), revealed: 0, lastBy: null,
     input: { throttle: 0, turn: 0, brake: false, aim: null, fire: false, shell: null },
     stats: { shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, kills: 0, used: Object.fromEntries(SHELL_ORDER.map(k => [k, 0])), longest: 0 },
@@ -858,6 +988,9 @@ function splash(game, shell, p, excludeId) {
   const S = SHELLS[shell.type];
   if (!S.splash) return;
   const by = game.tanks[shell.owner];
+  forCells(game, p.x - S.splash, p.z - S.splash, p.x + S.splash, p.z + S.splash, ob => {   // 폭발 반경 안의 나무·소품도 쓰러짐
+    if (ob.breakable && !ob.fallen && Math.hypot(ob.x - p.x, ob.z - p.z) < S.splash * 0.7 + ob.r) breakObstacle(game, ob, Math.atan2(ob.x - p.x, ob.z - p.z));
+  });
   for (const t of game.tanks) {
     if (!t.alive || t.id === excludeId) continue;
     const d = len(sub(center(t), p));
@@ -906,6 +1039,7 @@ function resolveHit(game, s, p, dir, hit) {
   if (hit.kind !== 'tank') {
     ev.result = hit.kind;
     if (hit.kind === 'obstacle' && hit.ob.breakable && s.type !== 'HEAT') breakObstacle(game, hit.ob, Math.atan2(dir.x, dir.z));
+    if (hit.kind === 'obstacle' && hit.ob.hp > 0) damageBuilding(game, hit.ob, baseDamage(shooter) * S.dmg * (s.type === 'HE' ? 2 : 1), p, dir);
     splash(game, s, p, null);
     return;
   }
@@ -971,6 +1105,15 @@ function hitModules(game, t, b, p, ev, S) {
   }
   if (mods.length) ev.mods = mods;
 }
+
+// 건물 피해: 맞은 자리 기록(화면에서 구멍), HP가 다하면 붕괴 → 낮은 잔해 더미(포탑 높이 시야는 통과)
+function damageBuilding(game, ob, amt, p, dir) {
+  if (ob.collapsed) return;
+  ob.hp = Math.max(0, ob.hp - amt);
+  game.events.push({ type: 'bdmg', i: ob.i, pos: p, dir, hp: ob.hp / ob.maxHp });
+  if (ob.hp <= 0) { collapseBuilding(ob); game.events.push({ type: 'collapse', i: ob.i }); }
+}
+function collapseBuilding(ob) { ob.collapsed = true; ob.hp = 0; ob.h = Math.min(ob.h, 2.2); ob.r *= 0.7; }
 
 function breakObstacle(game, ob, dirYaw) {
   if (ob.fallen) return;
@@ -1129,7 +1272,15 @@ function moveTank(game, t) {
       const imp = 1.1 * rel / (1 / M + 1 / mo);
       t.vx -= imp / M * nX; t.vz -= imp / M * nZ;
       if (o.alive) { o.vx = (o.vx || 0) + imp / mo * nX; o.vz = (o.vz || 0) + imp / mo * nZ; }
-      t.srv += clamp(rel * 0.05, -0.4, 0.4);
+      // 충돌 흔들림: 두 전차 모두 맞은 방향으로 끄덕이고 기울어짐 (가벼운 쪽이 더 크게)
+      const rock = (tk, dx, dz, k) => {
+        const fx = Math.sin(tk.yaw), fz = Math.cos(tk.yaw), lz = dx * fx + dz * fz, lx = dx * fz - dz * fx;
+        tk.spv += lz * k; tk.srv -= lx * k;
+      };
+      const hard = Math.min(1.2, -rel * 0.09);
+      rock(t, nX, nZ, hard * mo / (M + mo) * 2);
+      if (o.alive) rock(o, -nX, -nZ, hard * M / (M + mo) * 2);
+      if (-rel > 1.2 && game.tick - (t.bumpT || -99) > 30) { t.bumpT = game.tick; game.events.push({ type: 'bump', a: t.id, b: o.id, pos: V((t.x + o.x) / 2, t.y + 1.2, (t.z + o.z) / 2), s: -rel }); }
     }
   }
   t.x = clamp(nx, -LIMIT, LIMIT); t.z = clamp(nz, -LIMIT, LIMIT);
@@ -1186,7 +1337,7 @@ function stepMG(game, t) {
   if (ms.target == null) { ms.burst = 0; return; }
   if (ms.pause > 0) { ms.pause -= DT; return; }
   ms.burst += DT; ms.cd -= DT;
-  if (ms.burst > 1.5) { ms.burst = 0; ms.pause = 0.8 + game.rand() * 0.8; return; }   // 점사 후 잠깐 멈춤
+  if (ms.burst > mg.burst) { ms.burst = 0; ms.pause = 0.8 + game.rand() * 0.8; return; }   // 점사 후 잠깐 멈춤
   while (ms.cd <= 0) { ms.cd += 1 / mg.rate; mgRound(game, t, game.tanks[ms.target]); }
 }
 function mgRound(game, t, e) {
@@ -1250,6 +1401,25 @@ function chooseTarget(game, t) {
 
 const AI_RANGE = { tiger: [200, 450], churchill: [120, 330], panther: [180, 420], sherman: [120, 340], t34: [80, 280], cromwell: [60, 240] };
 
+// 두 점 사이 직선에 지나갈 수 없는 장애물(건물·바위·강 등)이 있는지
+function lineBlocked(game, ax, az, bx, bz) {
+  let hit = false;
+  forCells(game, ax, az, bx, bz, o => { if (!hit && !o.breakable && !o.fallen && o.kind !== 'tree' && distToSeg2(o.x, o.z, ax, az, bx, bz) < o.r + 2.5) hit = true; });
+  return hit;
+}
+// 웨이포인트 그래프 최단 경로 (다익스트라): 시작·끝은 가장 가까운 웨이포인트
+function pathTo(game, from, to) {
+  const W = game.map.waypoints, near = p => W.reduce((b, w) => Math.hypot(w.x - p.x, w.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? w : b, W[0]);
+  const s = near(from).id, e = near(to).id, dist = { [s]: 0 }, prev = {}, open = new Set([s]);
+  while (open.size) {
+    let u = null; for (const k of open) if (u == null || dist[k] < dist[u]) u = k;
+    open.delete(u); if (u === e) break;
+    for (const l of game.wp[u].links) { const nd = dist[u] + Math.hypot(game.wp[l].x - game.wp[u].x, game.wp[l].z - game.wp[u].z); if (nd < (dist[l] ?? Infinity)) { dist[l] = nd; prev[l] = u; open.add(l); } }
+  }
+  const path = [e]; while (path[0] !== s && prev[path[0]] != null) path.unshift(prev[path[0]]);
+  return path;
+}
+
 function thinkAI(game, t) {
   const ai = t.ai, inp = t.input;
   inp.fire = false; inp.brake = false;
@@ -1266,6 +1436,11 @@ function thinkAI(game, t) {
   else {
     let bd = Infinity;
     for (const e of game.tanks) if (e.alive && e.team !== t.team) { const dd = Math.hypot(e.x - t.x, e.z - t.z); if (dd < bd) { bd = dd; goal = e; } }
+    // 루트를 다 왔는데 적이 막힌 곳(강 건너 등)에 있으면 웨이포인트 그래프로 길을 새로 찾음
+    if (goal && bd > 60 && (game.tick + t.id * 7) % 90 === 0 && lineBlocked(game, t.x, t.z, goal.x, goal.z)) {
+      const path = pathTo(game, t, goal);
+      if (path.length > 1) { ai.route = path; ai.wp = 0; ai.retreat = false; goal = game.wp[path[0]]; }
+    }
   }
   if (goal && ai.wp < ai.route.length && Math.hypot(goal.x - t.x, goal.z - t.z) < 15) {
     if (ai.retreat) { ai.retreat = 'hold'; goal = null; } else { ai.wp++; goal = ai.wp < ai.route.length ? game.wp[ai.route[ai.wp]] : goal; }
@@ -1373,7 +1548,7 @@ function step(game) {
 }
 
 const Sim = {
-  DT, G, PROPS, TANKS, SHELLS, MGUNS, MG_DEFAULT, mgStats, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
+  DT, G, PROPS, TANKS, collapseBuilding, damageBuilding, SKINS, skinOf, MG_UPG, MG_UPG_MAX, MG_UPG_COST, cleanMgUp, channelCut, bridgeAxis, SHELLS, MGUNS, MG_DEFAULT, mgStats, MODULES, MOD_KEYS, cleanLoadout, UPGRADES, UPG_MAX, UPG_COST, applyUpgrades, SHELL_ORDER, DIFF, LIMIT,
   createGame, step, moveTank, makeAI, peekShell, shellVel, frame, gun, boxes, raycast, predictImpact, los, eye, center, updateSpotting, tankRadius,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
@@ -1469,6 +1644,8 @@ const map = {
     { type: 'grave', n: 26, area: [-38, -173, 30, 12] },                          // 교회 묘지
     { type: 'tent', n: 5, area: [40, 178, 40, 18] }, { type: 'tent', n: 5, area: [-300, -255, 40, 20] }, { type: 'tent', n: 5, area: [300, 255, 40, 20] },
     { type: 'cart', n: 2, area: [345, -345, 45, 45] }, { type: 'cart', n: 2, area: [-345, 345, 45, 45] }, { type: 'cart', n: 3, area: [0, 0, 150, 150] },
+    { type: 'logs', n: 4, area: [-270, -100, 50, 60] }, { type: 'logs', n: 4, area: [270, 100, 50, 60] },
+    { type: 'sandbag', n: 10, area: [0, 0, 120, 120] }, { type: 'tent', n: 3, area: [-200, 60, 30, 20] }, { type: 'tent', n: 3, area: [200, -60, 30, 20] },
   ],
   craters: 55,
   // 대전차 장애물(체코 고슴도치) 줄 — 경로 밖에만 배치
@@ -1476,7 +1653,8 @@ const map = {
   orchards: [[-270, -100, 40, 56, 7], [270, 100, 40, 56, 7], [-262, 305, 46, 22, 7], [262, -305, 46, 22, 7]],
   // 참호 (장식: 고지대 앞 진지)
   trenches: [[[-168, 150], [-156, 158], [-142, 162], [-130, 172]], [[168, -150], [156, -158], [142, -162], [130, -172]],
-    [[-262, -248], [-250, -262], [-236, -270]], [[262, 248], [250, 262], [236, 270]]],
+    [[-262, -248], [-250, -262], [-236, -270]], [[262, 248], [250, 262], [236, 270]],
+    [[-110, 95], [-98, 102], [-86, 104]], [[110, -95], [98, -102], [86, -104]]],
   puddles: 28, mounds: 40,
   // [중심 x, 중심 z, 폭, 깊이, 나무 수]
   forests: [
@@ -1542,138 +1720,136 @@ else (root.MAPS = root.MAPS || {})[map.id] = map;
 
 </script>
 <script>
-// 맵 2: 아르덴 (1944년 겨울, 바스토뉴 주변). 눈 덮인 침엽수림과 능선 사이 교차로 마을
-// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 숲이 빽빽해 근거리 매복전 위주
+// 맵 2: 아르덴 (1944년 겨울). 눈 덮인 강 계곡을 가로지르는 다리 3개가 핵심
+// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 강(북서→남동)은 건널 수 없고 다리(중앙 마을, 북서, 남동)로만 통과
 (function (root) {
 const deg = d => d * Math.PI / 180;
+const mir = o => ({ ...o, x: -o.x, z: -o.z, rot: (o.rot || 0) + Math.PI });   // 점대칭 짝
+const sym = list => [...list, ...list.map(mir)];
+const symP = list => [...list, ...list.map(([x, z, ...r]) => [-x, -z, ...r])];
 
-// 교차로 마을: 도로 양옆으로 늘어선 집 (중앙 광장은 비움)
-const town = [];
-for (const [d, side] of [[30, 1], [52, 1], [74, 1], [30, -1], [52, -1], [74, -1]]) {
-  town.push({ type: 'house', x: d, z: 16 * side, rot: 0, w: 8, d: 7 });          // 동서 도로변
-  town.push({ type: 'house', x: -d, z: -16 * side, rot: 0, w: 8, d: 7 });
-  town.push({ type: 'house', x: 16 * side, z: -d, rot: deg(90), w: 8, d: 7 });  // 남북 도로변
-  town.push({ type: 'house', x: -16 * side, z: d, rot: deg(90), w: 8, d: 7 });
-}
-
-// 산림 감시 초소 (농가 대신)
-const lodge = (cx, cz, s) => [
-  { type: 'barn', x: cx + 6 * s, z: cz - 8 * s, rot: 0.7, w: 9, d: 13, h: 7 },
-  { type: 'house', x: cx - 10 * s, z: cz + 4 * s, rot: 0.7, w: 7, d: 7 },
+// 강 물길 (점대칭)
+const RIVER = [[-440, 430], [-330, 300], [-250, 215], [-170, 175], [-90, 110], [-35, 40], [0, 0], [35, -40], [90, -110], [170, -175], [250, -215], [330, -300], [440, -430]];
+// 다리: rot = 건너는 방향
+const BR = [
+  { x: 0, z: 0, rot: Math.atan2(0.753, 0.659), len: 34, w: 9 },
+  { x: -210, z: 195, rot: Math.atan2(0.447, 0.894), len: 32, w: 8 },
+  { x: 210, z: -195, rot: Math.atan2(0.447, 0.894), len: 32, w: 8 },
 ];
+// 다리 난간 (돌벽)
+const parapets = BR.flatMap(b => {
+  const dx = Math.sin(b.rot), dz = Math.cos(b.rot), px = dz, pz = -dx, h = b.len / 2 - 1;
+  return [-1, 1].map(sd => [[b.x - dx * h + px * sd * (b.w / 2 - 0.4), b.z - dz * h + pz * sd * (b.w / 2 - 0.4)], [b.x + dx * h + px * sd * (b.w / 2 - 0.4), b.z + dz * h + pz * sd * (b.w / 2 - 0.4)]]);
+});
 
-// 숲 사이 진지: 참호 띠 (점대칭 쌍으로)
-const foxholes = [];
-for (const [x, z] of [[-120, -40], [-60, -150], [-250, 80], [-180, -250]]) {
-  foxholes.push([[x - 12, z], [x - 4, z + 5], [x + 6, z + 3], [x + 14, z + 8]]);
-  foxholes.push([[-x + 12, -z], [-x + 4, -z - 5], [-x - 6, -z - 3], [-x - 14, -z - 8]]);
-}
+// 강 양쪽으로 나뉜 마을: (u: 강을 따라, v: 강 건너 방향) 좌표로 배치
+const U = [0.659, -0.753], Vv = [0.753, 0.659], RROT = Math.atan2(Vv[0], Vv[1]);
+const at = (u, v) => [U[0] * u + Vv[0] * v, U[1] * u + Vv[1] * v];
+const townB = [];
+for (const u of [-46, -32, -18, 18, 32, 46]) for (const v of [34, 50]) { const [x, z] = at(u, v); townB.push({ type: u % 4 ? 'house' : 'house', x, z, rot: RROT + (v > 40 ? Math.PI : 0), w: 8, d: 7, h: 7 + (Math.abs(u) % 3) }); }
+{ const [x, z] = at(-34, 78); townB.push({ type: 'church', x, z, rot: RROT, w: 11, d: 20 }); }
+{ const [x, z] = at(40, 84); townB.push({ type: 'barn', x, z, rot: RROT + 0.2, w: 9, d: 13, h: 7 }); }
+{ const [x, z] = at(70, 30); townB.push({ type: 'ruin', x, z, rot: RROT, w: 10, d: 8, h: 5 }); }
+// 숲속 산장
+const lodges = [{ type: 'barn', x: -300, z: -120, rot: 0.3, w: 9, d: 13, h: 7 }, { type: 'house', x: -120, z: -300, rot: 1.2, w: 7, d: 7 },
+  { type: 'house', x: -150, z: 250, rot: 0.4, w: 7, d: 8 }, { type: 'ruin', x: -260, z: 260, rot: 0.6, w: 9, d: 8, h: 4 }];
 
 const map = {
   id: 'ardennes',
   name: '아르덴 설원',
-  desc: '눈 덮인 침엽수림과 교차로 마을. 시야가 짧은 근거리 매복전',
+  desc: '얼어붙은 강 계곡. 건널 곳은 다리 3개뿐 — 다리목을 지키거나 뚫어라',
   seed: 1216,
   env: {
     sky: 0xb9c3cc, fog: 0.0042, sun: [0.3, 0.45, -0.6], grass: 0xe6eaee, dry: 0xc9ced4, dirt: 0x6f6a62, road: 0x8a7f72,
     sunCol: 0xdfe8f5, sunI: 1.6, hemiSky: 0xdfe8f2, hemiGround: 0x8a8e94, hemiI: 1.5,
-    foliage: 'snow', grassN: 7000, snowfall: true,
+    foliage: 'snow', grassN: 7000, snowfall: true, water: 0x55636b, ice: true,
   },
   terrain: {
-    waves: [[6, 0.012, 0.01, 0.4], [2.5, 0.031, 0.025, 1.1], [0.5, 0.12, 0.1, 0.2]],
-    // 높은 능선 2개 + 스폰 뒤 언덕
-    hills: [[150, -170, 95, 22], [-150, 170, 95, 22], [-280, -270, 55, 12], [280, 270, 55, 12], [-60, 260, 50, 8], [60, -260, 50, 8]],
-    flats: [[0, 0, 95], [345, -345, 28], [-345, 345, 28]],
+    waves: [[5, 0.012, 0.01, 0.4], [2, 0.031, 0.025, 1.1], [0.5, 0.12, 0.1, 0.2]],
+    hills: symP([[-262, -262, 52, 14], [-240, -80, 70, 12], [-80, -240, 70, 12], [-330, -330, 60, 8], [-150, 20, 45, 6]]),
+    flats: [[-330, -330, 30], [330, 330, 30]],
+    channels: [
+      { pts: RIVER, w: 34, bank: 110, depth: 9 },                 // 넓은 계곡
+      { pts: RIVER, w: 12, bank: 7, depth: 3.2, water: true },   // 강
+    ],
   },
-  buildings: [...town, ...lodge(345, -345, 1), ...lodge(-345, 345, -1),
-    { type: 'church', x: -40, z: 40, rot: deg(45), w: 12, d: 22, h: 12 },          // 광장 모퉁이 교회
-    { type: 'church', x: 40, z: -40, rot: deg(45), w: 12, d: 22, h: 12 },           // 맞은편 교회 (점대칭)
-    { type: 'ruin', x: -230, z: 330, rot: 0.2, w: 12, d: 10, h: 4 }, { type: 'ruin', x: 230, z: -330, rot: 0.2, w: 12, d: 10, h: 4 },
-  ],
+  bridges: BR,
+  buildings: [...sym(townB), ...sym(lodges)],
   roads: [
-    { w: 7, pts: [[-345, -315], [-220, -220], [-110, -110], [0, 0], [110, 110], [220, 220], [345, 315]] },
-    { w: 6, pts: [[-395, 0], [-230, 5], [-120, 0], [0, 0], [120, 0], [230, -5], [395, 0]] },
-    { w: 6, pts: [[0, -395], [-5, -230], [0, -120], [0, 0], [0, 120], [5, 230], [0, 395]] },
-    { w: 4, pts: [[-340, -300], [-340, -150], [-330, 50], [-300, 250], [-150, 330], [50, 340], [200, 330], [300, 352]] },
-    { w: 4, pts: [[-300, -340], [-200, -330], [-50, -340], [150, -330], [300, -250], [330, -50], [340, 150], [352, 300]] },
+    { w: 7, pts: [[-330, -310], [-215, -210], [-105, -95], [-17, -15], [17, 15], [105, 95], [215, 210], [330, 310]] },
+    { w: 5, pts: [[-345, -300], [-345, -160], [-320, 20], [-262, 140], [-221, 173], [-199, 217], [-120, 300], [40, 345], [180, 340], [300, 345]] },
+    { w: 5, pts: [[345, 300], [345, 160], [320, -20], [262, -140], [221, -173], [199, -217], [120, -300], [-40, -345], [-180, -340], [-300, -345]] },
+    { w: 4, pts: [at(-90, -24), at(90, -24)] }, { w: 4, pts: [at(-90, 24), at(90, 24)] },   // 강변 길
   ],
-  fields: [[-300, -170, 50, 90, 'meadow', 0], [300, 170, 50, 90, 'meadow', 0]],
-  walls: [
-    [[-24, -24], [-24, -60]], [[24, 24], [24, 60]], [[-90, 24], [-60, 24]], [[90, -24], [60, -24]],
-    [[318, -372], [318, -330]], [[-318, 372], [-318, 330]],
-  ],
-  fences: [
-    [[-352, -220], [-352, -60]], [[352, 220], [352, 60]],
-    [[-260, -320], [-140, -320]], [[260, 320], [140, 320]],
-  ],
-  poles: [[1, 30, 8], [2, 30, 8]],
-  props: [
-    { type: 'wreck', x: -140, z: -95, rot: 0.8, tank: 'sherman' }, { type: 'wreck', x: 140, z: 95, rot: -2.3, tank: 'tiger' },
-    { type: 'wreck', x: -25, z: -180, rot: 1.6, tank: 'panther' }, { type: 'wreck', x: 25, z: 180, rot: -1.5, tank: 'sherman' },
-    { type: 'wreck', x: 95, z: -12, rot: 1.6, tank: 'sherman' }, { type: 'wreck', x: -95, z: 12, rot: -1.5, tank: 'panther' },
-    { type: 'truck', x: -200, z: -12, rot: 1.6 }, { type: 'truck', x: 200, z: 12, rot: -1.5 },
-    { type: 'truck', x: -12, z: -210, rot: 0.1 }, { type: 'truck', x: 12, z: 210, rot: 3.1 },
-    { type: 'truck', x: -265, z: -235, rot: 0.7 }, { type: 'truck', x: 265, z: 235, rot: 3.8 },
-    { type: 'well', x: 12, z: -14 }, { type: 'well', x: -12, z: 14 }, { type: 'well', x: 330, z: -360 }, { type: 'well', x: -330, z: 360 },
-    { type: 'sign', x: 9, z: -9, rot: 0.8 }, { type: 'sign', x: -9, z: 9, rot: -2.3 },
-    { type: 'sign', x: -352, z: -322, rot: 0.8 }, { type: 'sign', x: 352, z: 322, rot: -2.3 },
-    ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => { const a = i * 0.45; return [
-      { type: 'sandbag', x: -26 + Math.cos(a) * 7, z: -26 + Math.sin(a) * 7, rot: a }, { type: 'sandbag', x: 26 - Math.cos(a) * 7, z: 26 - Math.sin(a) * 7, rot: a }]; }),
-  ],
+  fields: [],
+  walls: [...parapets],
+  fences: [[[-60, -125], [-25, -150]], [[60, 125], [25, 150]], [[-175, -60], [-150, -35]], [[175, 60], [150, 35]]],
+  poles: [[0, 40, 9]],
+  props: sym([
+    { type: 'wreck', x: -150, z: -30, rot: 1.0, tank: 'sherman' }, { type: 'wreck', x: -70, z: -200, rot: 2.2, tank: 'tiger' },
+    { type: 'wreck', x: -255, z: 95, rot: 0.4, tank: 'panther' }, { type: 'wreck', x: 150, z: -250, rot: 2.6, tank: 'sherman' },
+    { type: 'truck', x: -230, z: -40, rot: 0.5 }, { type: 'truck', x: -60, z: -230, rot: 1.9 }, { type: 'truck', x: -355, z: 60, rot: 2.8 },
+    { type: 'well', x: at(-10, -40)[0], z: at(-10, -40)[1] }, { type: 'sign', x: -34, z: -24, rot: 0.8 }, { type: 'sign', x: -232, z: 160, rot: 0.4 },
+    ...[0, 1, 2, 3, 4].flatMap(i => [{ type: 'sandbag', x: -34 + i * 2.4, z: -44 + i * 1.2, rot: 0.6 }, { type: 'sandbag', x: -236 + i * 1.4, z: 150 - i * 2.2, rot: 2.0 }]),
+  ]),
   scatter: [
-    { type: 'crate', n: 16, area: [0, 0, 150, 150] }, { type: 'barrel', n: 22, area: [0, 0, 150, 150] },
-    { type: 'tent', n: 7, area: [-300, -250, 50, 30] }, { type: 'tent', n: 7, area: [300, 250, 50, 30] },
-    { type: 'crate', n: 8, area: [-300, -250, 50, 30] }, { type: 'crate', n: 8, area: [300, 250, 50, 30] },
-    { type: 'barrel', n: 8, area: [345, -345, 50, 50] }, { type: 'barrel', n: 8, area: [-345, 345, 50, 50] },
-    { type: 'grave', n: 14, area: [-60, 60, 20, 14] }, { type: 'grave', n: 14, area: [60, -60, 20, 14] },
-    { type: 'cart', n: 3, area: [0, 0, 140, 140] },
+    { type: 'crate', n: 12, area: [-40, -60, 60, 30] }, { type: 'crate', n: 12, area: [40, 60, 60, 30] },
+    { type: 'barrel', n: 10, area: [-40, -60, 60, 30] }, { type: 'barrel', n: 10, area: [40, 60, 60, 30] },
+    { type: 'tent', n: 5, area: [-300, -230, 40, 30] }, { type: 'tent', n: 5, area: [300, 230, 40, 30] },
+    { type: 'grave', n: 10, area: [...at(-34, -100), 16, 10] }, { type: 'grave', n: 10, area: [...at(34, 100), 16, 10] },
+    { type: 'hay', n: 4, area: [-290, -120, 30, 30] }, { type: 'hay', n: 4, area: [290, 120, 30, 30] },
+    { type: 'logs', n: 7, area: [-300, -120, 40, 40] }, { type: 'logs', n: 7, area: [300, 120, 40, 40] },          // 벌목장 통나무 더미
+    { type: 'logs', n: 6, area: [-210, -60, 80, 80] }, { type: 'logs', n: 6, area: [210, 60, 80, 80] },
+    { type: 'tent', n: 4, area: [-160, 260, 40, 20] }, { type: 'tent', n: 4, area: [160, -260, 40, 20] },
+    { type: 'cart', n: 2, area: [-40, -60, 60, 30] }, { type: 'cart', n: 2, area: [40, 60, 60, 30] },
   ],
-  craters: 85,
-  hedgehogs: [[[-130, -40], [-155, -62]], [[130, 40], [155, 62]], [[-150, -180], [-125, -205]], [[150, 180], [125, 205]], [[60, -190], [90, -200]], [[-60, 190], [-90, 200]]],
+  craters: 70,
+  hedgehogs: [[[-200, -140], [-180, -160]], [[200, 140], [180, 160]], [[-120, 40], [-100, 30]], [[120, -40], [100, -30]]],
   orchards: [],
-  trenches: foxholes,
-  puddles: 0, mounds: 55,
-  // 빽빽한 침엽수림 (노르망디보다 크고 촘촘)
-  forests: [
-    [-230, 0, 70, 150, 190], [230, 0, 70, 150, 190],
-    [0, -230, 150, 70, 190], [0, 230, 150, 70, 190],
-    [-170, 260, 100, 45, 80], [170, -260, 100, 45, 80],
-    [-370, 120, 45, 140, 70], [370, -120, 45, 140, 70],
-    [120, 370, 140, 45, 70], [-120, -370, 140, 45, 70],
-    [-240, -140, 60, 50, 55], [240, 140, 60, 50, 55],
-  ],
-  scatterTrees: 200,
-  hedges: [[90, -120, 90, -60], [-90, 120, -90, 60], [-120, 90, -60, 90], [120, -90, 60, -90]],
-  rocks: 50,
+  trenches: [[[-240, 140], [-228, 150], [-214, 152], [-200, 160]], [[240, -140], [228, -150], [214, -152], [200, -160]],
+    [[-60, -40], [-50, -50], [-38, -56]], [[60, 40], [50, 50], [38, 56]], [[-150, -120], [-140, -112], [-128, -110]], [[150, 120], [140, 112], [128, 110]],
+    [[-300, -60], [-290, -52], [-280, -50]], [[300, 60], [290, 52], [280, 50]]],
+  puddles: 0, mounds: 50,
+  // 빽빽한 침엽수림이 차선 사이를 가름
+  forests: symP([[-240, -80, 90, 150, 110], [-80, -240, 150, 90, 110], [-150, 40, 60, 60, 45], [40, -150, 60, 60, 45], [-330, 200, 60, 80, 50], [200, -330, 80, 60, 50], [-80, 230, 70, 60, 40]]),
+  scatterTrees: 140,
+  hedges: [],
+  rocks: 60,
+  boulders: symP([[-40, 30, 2.5], [30, -45, 2.2], [-235, 230, 2.8], [-190, 155, 2.4]]),
   spawns: {
     A: [[-352, -300, deg(45)], [-338, -322, deg(45)], [-322, -342, deg(45)], [-300, -352, deg(45)], [-322, -305, deg(45)]],
     B: [[352, 300, deg(-135)], [338, 322, deg(-135)], [322, 342, deg(-135)], [300, 352, deg(-135)], [322, 305, deg(-135)]],
   },
-  // 경로 구조는 노르망디와 같음 (모서리 두 갈래 + 중앙 대각선 + 능선 2곳)
   waypoints: [
-    { id: 0, x: -330, z: -330, tags: [], links: [2, 8, 14] },
-    { id: 1, x: 330, z: 330, tags: [], links: [7, 13, 18] },
-    { id: 2, x: -340, z: -150, tags: ['cover'], links: [0, 3] },
-    { id: 3, x: -330, z: 50, tags: ['cover'], links: [2, 4, 19] },
-    { id: 4, x: -300, z: 250, tags: ['cover'], links: [3, 5] },
-    { id: 5, x: -150, z: 330, tags: [], links: [4, 6, 19] },
-    { id: 6, x: 50, z: 340, tags: ['cover'], links: [5, 7] },
-    { id: 7, x: 200, z: 330, tags: [], links: [6, 1] },
-    { id: 8, x: -200, z: -330, tags: [], links: [0, 9] },
-    { id: 9, x: -50, z: -340, tags: ['cover'], links: [8, 10] },
-    { id: 10, x: 150, z: -330, tags: [], links: [9, 11, 20] },
-    { id: 11, x: 300, z: -250, tags: ['cover'], links: [10, 12] },
-    { id: 12, x: 330, z: -50, tags: ['cover'], links: [11, 13, 20] },
-    { id: 13, x: 340, z: 150, tags: ['cover'], links: [12, 1] },
-    { id: 14, x: -220, z: -220, tags: ['open'], links: [0, 15] },
-    { id: 15, x: -110, z: -110, tags: ['cover'], links: [14, 16, 19, 20] },
-    { id: 16, x: 0, z: 0, tags: ['cover'], links: [15, 17] },
-    { id: 17, x: 110, z: 110, tags: ['cover'], links: [16, 18, 19, 20] },
-    { id: 18, x: 220, z: 220, tags: ['open'], links: [17, 1] },
-    { id: 19, x: -150, z: 170, tags: ['highground'], links: [3, 5, 15, 17] },
-    { id: 20, x: 150, z: -170, tags: ['highground'], links: [10, 12, 15, 17] },
+    { id: 0, x: -330, z: -330, tags: [], links: [2, 10, 18] },
+    { id: 1, x: 330, z: 330, tags: [], links: [9, 17, 23] },
+    // 서쪽 → 북서 다리
+    { id: 2, x: -345, z: -160, tags: [], links: [0, 3] },
+    { id: 3, x: -320, z: 20, tags: ['cover'], links: [2, 4, 19] },
+    { id: 4, x: -262, z: 140, tags: ['cover'], links: [3, 5] },
+    { id: 5, x: -221, z: 173, tags: ['bridge'], links: [4, 6] },
+    { id: 6, x: -199, z: 217, tags: ['bridge'], links: [5, 7] },
+    { id: 7, x: -120, z: 300, tags: [], links: [6, 8, 22] },
+    { id: 8, x: 40, z: 345, tags: [], links: [7, 9] },
+    { id: 9, x: 180, z: 340, tags: [], links: [8, 1] },
+    // 남쪽 → 남동 다리 (위의 점대칭)
+    { id: 10, x: -180, z: -340, tags: [], links: [0, 11] },
+    { id: 11, x: -40, z: -345, tags: [], links: [10, 12] },
+    { id: 12, x: 120, z: -300, tags: [], links: [11, 13, 19] },
+    { id: 13, x: 199, z: -217, tags: ['bridge'], links: [12, 14] },
+    { id: 14, x: 221, z: -173, tags: ['bridge'], links: [13, 15] },
+    { id: 15, x: 262, z: -140, tags: ['cover'], links: [14, 16] },
+    { id: 16, x: 320, z: -20, tags: ['cover'], links: [15, 17, 22] },
+    { id: 17, x: 345, z: 160, tags: [], links: [16, 1] },
+    // 중앙: 마을 다리
+    { id: 18, x: -215, z: -210, tags: ['cover'], links: [0, 19] },
+    { id: 19, x: -105, z: -95, tags: ['open'], links: [18, 20, 3, 12] },
+    { id: 20, x: -17, z: -15, tags: ['bridge'], links: [19, 21] },
+    { id: 21, x: 17, z: 15, tags: ['bridge'], links: [20, 22] },
+    { id: 22, x: 105, z: 95, tags: ['open'], links: [21, 23, 16, 7] },
+    { id: 23, x: 215, z: 210, tags: ['cover'], links: [22, 1] },
   ],
-  routes: { L: [0, 2, 3, 4, 5, 6, 7, 1], C: [0, 14, 15, 16, 17, 18, 1], R: [0, 8, 9, 10, 11, 12, 13, 1] },
+  routes: { L: [0, 2, 3, 4, 5, 6, 7, 8, 9, 1], C: [0, 18, 19, 20, 21, 22, 23, 1], R: [0, 10, 11, 12, 13, 14, 15, 16, 17, 1] },
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = map;
@@ -1682,27 +1858,36 @@ else (root.MAPS = root.MAPS || {})[map.id] = map;
 
 </script>
 <script>
-// 맵 3: 북아프리카 사막 (1942년 엘 알라메인). 모래 언덕과 바위 능선, 중앙 폐허 요새
-// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 탁 트인 장거리 포격전 + 언덕 뒤 매복
+// 맵 3: 북아프리카 사막 (1942년 엘 알라메인). 가운데 바위 고원(메사)과 양옆의 마른 협곡(와디)
+// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 고원 위는 탁 트인 저격 자리, 협곡은 몸을 숨기고 돌아가는 길
 (function (root) {
 const deg = d => d * Math.PI / 180;
+const symP = list => [...list, ...list.map(([x, z, ...r]) => [-x, -z, ...r])];
+const mir = o => ({ ...o, x: -o.x, z: -o.z, rot: (o.rot || 0) + Math.PI });
+const sym = list => [...list, ...list.map(mir)];
 
-// 중앙 요새 폐허: 사각 성벽 조각 (모서리 대각 진입로는 비움)
+// 고원 위 폐허 요새: 성벽 조각 (모서리 대각 진입로는 비움)
 const fort = [];
 for (const [x, z, r] of [[-18, -48, 0], [18, 48, 0], [-48, 18, deg(90)], [48, -18, deg(90)], [18, -48, 0], [-18, 48, 0], [-48, -18, deg(90)], [48, 18, deg(90)]])
   fort.push({ type: 'ruin', x, z, rot: r, w: 16, d: 6, h: 6 });
-
-// 오아시스 마을 (점대칭 2곳): 흙벽 폐허 + 창고
-const oasis = (cx, cz, s) => [
-  { type: 'ruin', x: cx - 12 * s, z: cz + 6 * s, rot: 0.3, w: 10, d: 9, h: 4 },
-  { type: 'ruin', x: cx + 8 * s, z: cz - 14 * s, rot: 0.3, w: 9, d: 9, h: 5 },
-  { type: 'barn', x: cx + 14 * s, z: cz + 10 * s, rot: 0.3, w: 9, d: 12, h: 6 },
-];
+// 오아시스 마을 (점대칭 2곳, 스폰 옆 측면)
+const oasis = [{ type: 'ruin', x: 170, z: -330, rot: 0.3, w: 10, d: 9, h: 4 }, { type: 'house', x: 200, z: -352, rot: 0.3, w: 8, d: 8, h: 5 },
+  { type: 'barn', x: 140, z: -355, rot: 0.3, w: 9, d: 12, h: 6 }, { type: 'house', x: 230, z: -330, rot: 1.8, w: 7, d: 7, h: 5 }];
+// 와디(마른 협곡): 서쪽은 남→북으로 휘어 B 진영 북쪽으로, 동쪽은 점대칭
+const WADI = [[-372, -230], [-330, -100], [-300, 30], [-250, 150], [-170, 250], [-60, 320], [60, 362]];
+const WADI2 = WADI.map(([x, z]) => [-x, -z]);
+// 고원 가장자리 바위 절벽 (대각 진입로 ±25°는 비움)
+const rim = [];
+for (let a = 0; a < 360; a += 11) {
+  const off = Math.abs(((a - 45 + 540) % 180) - 90);   // 대각선(45°, 225°)에서 떨어진 각도
+  if (off > 65) continue;
+  rim.push([Math.cos(deg(a)) * 92, Math.sin(deg(a)) * 92, 2.6 + (a % 3)]);
+}
 
 const map = {
   id: 'desert',
   name: '엘 알라메인',
-  desc: '모래 언덕과 바위 능선, 중앙 폐허 요새. 멀리서 쏘는 장거리 포격전',
+  desc: '가운데 바위 고원과 양옆 마른 협곡. 고원에서 저격하거나 협곡으로 돌아 들어가라',
   seed: 1942,
   env: {
     sky: 0xd8cbb0, fog: 0.0019, sun: [-0.3, 0.9, 0.25], grass: 0xc9a974, dry: 0xd8bf8c, dirt: 0x9c7a52, road: 0xa88a62,
@@ -1710,22 +1895,22 @@ const map = {
     foliage: 'dry', grassN: 2500, edgeTrees: 0,
   },
   terrain: {
-    // 큰 모래 물결 + 잔물결
-    waves: [[5, 0.009, 0.006, 0.7], [3, 0.022, 0.03, 1.9], [0.8, 0.07, 0.05, 0.3]],
-    // 스폰을 가리는 큰 모래 언덕 + 중앙 양옆 능선
-    hills: [[-230, -230, 70, 16], [230, 230, 70, 16], [150, -170, 85, 18], [-150, 170, 85, 18], [-60, -250, 50, 10], [60, 250, 50, 10], [-260, -60, 50, 10], [260, 60, 50, 10]],
-    flats: [[0, 0, 70], [345, -345, 30], [-345, 345, 30]],
+    waves: [[4, 0.009, 0.006, 0.7], [2.5, 0.022, 0.03, 1.9], [0.8, 0.07, 0.05, 0.3]],
+    // 가운데 고원 + 스폰 앞 모래 언덕
+    hills: symP([[0, 0, 95, 13], [-262, -262, 52, 14], [-150, -300, 40, 8], [-300, -150, 40, 8], [100, -200, 60, 9]]).filter((h, i, a) => a.findIndex(o => o[0] === h[0] && o[1] === h[1]) === i),
+    flats: [[0, 0, 55], [-330, -330, 30], [330, 330, 30]],
+    channels: [{ pts: WADI, w: 22, bank: 24, depth: 7 }, { pts: WADI2, w: 22, bank: 24, depth: 7 }],
   },
-  buildings: [...fort, ...oasis(345, -345, 1), ...oasis(-345, 345, -1),
-    { type: 'ruin', x: -200, z: 40, rot: 0.6, w: 12, d: 8, h: 4 }, { type: 'ruin', x: 200, z: -40, rot: 0.6, w: 12, d: 8, h: 4 },
+  buildings: [...fort, ...sym(oasis),
+    { type: 'ruin', x: -230, z: -60, rot: 0.6, w: 12, d: 8, h: 4 }, { type: 'ruin', x: 230, z: 60, rot: 0.6, w: 12, d: 8, h: 4 },
   ],
   roads: [
-    { w: 8, pts: [[-345, -315], [-220, -220], [-110, -110], [0, 0], [110, 110], [220, 220], [345, 315]] },
-    { w: 5, pts: [[-340, -300], [-340, -150], [-330, 50], [-300, 250], [-150, 330], [50, 340], [200, 330], [300, 352]] },
-    { w: 5, pts: [[-300, -340], [-200, -330], [-50, -340], [150, -330], [300, -250], [330, -50], [340, 150], [352, 300]] },
+    { w: 8, pts: [[-345, -315], [-215, -210], [-110, -110], [-45, -45], [0, 0], [45, 45], [110, 110], [215, 210], [345, 315]] },
+    { w: 5, pts: [[-345, -300], ...WADI.slice(0, 6), [60, 362], [300, 352]] },
+    { w: 5, pts: [[345, 300], ...WADI2.slice(0, 6), [-60, -362], [-300, -352]] },
   ],
   fields: [],
-  walls: [[[318, -372], [318, -330]], [[-318, 372], [-318, 330]], [[372, -318], [330, -318]], [[-372, 318], [-330, 318]]],
+  walls: [[[150, -372], [150, -338]], [[-150, 372], [-150, 338]]],
   fences: [],
   poles: [[0, 40, 8]],
   props: [
@@ -1749,6 +1934,8 @@ const map = {
     { type: 'crate', n: 8, area: [345, -345, 50, 50] }, { type: 'crate', n: 8, area: [-345, 345, 50, 50] },
     { type: 'grave', n: 12, area: [-120, 250, 20, 10] }, { type: 'grave', n: 12, area: [120, -250, 20, 10] },
     { type: 'cart', n: 2, area: [345, -345, 40, 40] }, { type: 'cart', n: 2, area: [-345, 345, 40, 40] },
+    { type: 'tent', n: 4, area: [-262, 305, 40, 22] }, { type: 'tent', n: 4, area: [262, -305, 40, 22] },          // 오아시스 야영지
+    { type: 'sandbag', n: 12, area: [0, 0, 140, 140] }, { type: 'barrel', n: 10, area: [-120, -150, 40, 40] }, { type: 'barrel', n: 10, area: [120, 150, 40, 40] },
   ],
   craters: 110,
   // 용의 이빨(대전차 장애물) 줄
@@ -1763,35 +1950,42 @@ const map = {
   forests: [[-300, 120, 30, 60, 14], [300, -120, 30, 60, 14], [120, 300, 60, 30, 14], [-120, -300, 60, 30, 14]],
   scatterTrees: 20,
   hedges: [],
-  rocks: 160,
+  rocks: 120,
+  boulders: [...rim, ...symP([[-385, -150, 3.2], [-285, -40, 3.6], [-265, 95, 3], [-235, 232, 3.4], [-120, 290, 3.1]])],
   spawns: {
     A: [[-352, -300, deg(45)], [-338, -322, deg(45)], [-322, -342, deg(45)], [-300, -352, deg(45)], [-322, -305, deg(45)]],
     B: [[352, 300, deg(-135)], [338, 322, deg(-135)], [322, 342, deg(-135)], [300, 352, deg(-135)], [322, 305, deg(-135)]],
   },
   waypoints: [
-    { id: 0, x: -330, z: -330, tags: [], links: [2, 8, 14] },
-    { id: 1, x: 330, z: 330, tags: [], links: [7, 13, 18] },
-    { id: 2, x: -340, z: -150, tags: [], links: [0, 3] },
-    { id: 3, x: -330, z: 50, tags: ['cover'], links: [2, 4, 19] },
-    { id: 4, x: -300, z: 250, tags: [], links: [3, 5] },
-    { id: 5, x: -150, z: 330, tags: [], links: [4, 6, 19] },
-    { id: 6, x: 50, z: 340, tags: [], links: [5, 7] },
-    { id: 7, x: 200, z: 330, tags: [], links: [6, 1] },
-    { id: 8, x: -200, z: -330, tags: [], links: [0, 9] },
-    { id: 9, x: -50, z: -340, tags: [], links: [8, 10] },
-    { id: 10, x: 150, z: -330, tags: [], links: [9, 11, 20] },
-    { id: 11, x: 300, z: -250, tags: [], links: [10, 12] },
-    { id: 12, x: 330, z: -50, tags: ['cover'], links: [11, 13, 20] },
-    { id: 13, x: 340, z: 150, tags: [], links: [12, 1] },
-    { id: 14, x: -220, z: -220, tags: ['cover'], links: [0, 15] },
-    { id: 15, x: -110, z: -110, tags: ['open'], links: [14, 16, 19, 20] },
-    { id: 16, x: 0, z: 0, tags: ['cover'], links: [15, 17] },
-    { id: 17, x: 110, z: 110, tags: ['open'], links: [16, 18, 19, 20] },
-    { id: 18, x: 220, z: 220, tags: ['cover'], links: [17, 1] },
-    { id: 19, x: -150, z: 170, tags: ['highground'], links: [3, 5, 15, 17] },
-    { id: 20, x: 150, z: -170, tags: ['highground'], links: [10, 12, 15, 17] },
+    { id: 0, x: -330, z: -330, tags: [], links: [2, 10, 18] },
+    { id: 1, x: 330, z: 330, tags: [], links: [9, 17, 23] },
+    // 서쪽 와디 → 북쪽
+    { id: 2, x: -365, z: -215, tags: ['cover'], links: [0, 3] },
+    { id: 3, x: -330, z: -100, tags: ['cover'], links: [2, 4, 19] },
+    { id: 4, x: -300, z: 30, tags: ['cover'], links: [3, 5] },
+    { id: 5, x: -250, z: 150, tags: ['cover'], links: [4, 6] },
+    { id: 6, x: -170, z: 250, tags: ['cover'], links: [5, 7, 22] },
+    { id: 7, x: -60, z: 320, tags: ['cover'], links: [6, 8] },
+    { id: 8, x: 60, z: 360, tags: [], links: [7, 9] },
+    { id: 9, x: 200, z: 352, tags: [], links: [8, 1] },
+    // 남쪽 → 동쪽 와디 (점대칭)
+    { id: 10, x: -200, z: -352, tags: [], links: [0, 11] },
+    { id: 11, x: -60, z: -360, tags: [], links: [10, 12] },
+    { id: 12, x: 60, z: -320, tags: ['cover'], links: [11, 13, 19] },
+    { id: 13, x: 170, z: -250, tags: ['cover'], links: [12, 14] },
+    { id: 14, x: 250, z: -150, tags: ['cover'], links: [13, 15] },
+    { id: 15, x: 300, z: -30, tags: ['cover'], links: [14, 16] },
+    { id: 16, x: 330, z: 100, tags: ['cover'], links: [15, 17, 22] },
+    { id: 17, x: 365, z: 215, tags: ['cover'], links: [16, 1] },
+    // 가운데 고원
+    { id: 18, x: -215, z: -210, tags: [], links: [0, 19] },
+    { id: 19, x: -110, z: -110, tags: ['open'], links: [18, 20, 3, 12] },
+    { id: 20, x: -40, z: -40, tags: ['highground'], links: [19, 21] },
+    { id: 21, x: 40, z: 40, tags: ['highground'], links: [20, 22] },
+    { id: 22, x: 110, z: 110, tags: ['open'], links: [21, 23, 16, 6] },
+    { id: 23, x: 215, z: 210, tags: [], links: [22, 1] },
   ],
-  routes: { L: [0, 2, 3, 4, 5, 6, 7, 1], C: [0, 14, 15, 16, 17, 18, 1], R: [0, 8, 9, 10, 11, 12, 13, 1] },
+  routes: { L: [0, 2, 3, 4, 5, 6, 7, 8, 9, 1], C: [0, 18, 19, 20, 21, 22, 23, 1], R: [0, 10, 11, 12, 13, 14, 15, 16, 17, 1] },
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = map;
@@ -1826,20 +2020,40 @@ const SCHEMES = {
   tiger:   { base: '#b39f6b', blobs: [['#5c6440', 9, 26], ['#6e4b33', 6, 22]] },
   panther: { base: '#b8a46c', blobs: [['#53603b', 20, 26], ['#6b4630', 16, 22]], dots: true },
 };
-function paintTex(scheme) {
-  const t = canvasTex('paint_' + scheme, 512, 512, (g, w, h) => {
-    const s = SCHEMES[scheme], R = rng(scheme.length * 7919);
+function paintTex(key, sk) {
+  const t = canvasTex('paint_' + key, 512, 512, (g, w, h) => {
+    const s = sk || SCHEMES[key], R = rng(key.length * 7919 + key.charCodeAt(key.length - 1));
+    const wrapDraw = (fn) => { for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
     g.fillStyle = s.base; g.fillRect(0, 0, w, h);
-    for (const [col, n, size] of s.blobs) {
+    for (const [col, n, size] of s.blobs || []) {   // 부드러운 얼룩
       g.fillStyle = col;
       for (let i = 0; i < n; i++) {
-        const x = R() * w, y = R() * h;
-        for (let k = 0; k < 7; k++) for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) {
-          g.beginPath(); g.ellipse(x + ox + (R() - 0.5) * size * 2.5, y + oy + (R() - 0.5) * size * 2.5, size * (0.5 + R()), size * (0.3 + R() * 0.6), R() * 3, 0, 7); g.fill();
-        }
+        const x = R() * w, y = R() * h, pts = Array.from({ length: 7 }, () => [(R() - 0.5) * size * 2.5, (R() - 0.5) * size * 2.5, size * (0.5 + R()), size * (0.3 + R() * 0.6), R() * 3]);
+        wrapDraw(() => { for (const [dx, dy, rx, ry, rot] of pts) { g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, rot, 0, 7); g.fill(); } });
       }
     }
-    if (s.dots) for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? s.base : '#56623c'; g.beginPath(); g.arc(R() * w, R() * h, 2 + R() * 3, 0, 7); g.fill(); }
+    for (const [col, n, width] of s.stripes || []) {   // 비스듬한 붓질 줄무늬
+      g.strokeStyle = col; g.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const x = R() * w, y = R() * h, len = 120 + R() * 200, a = -0.9 + (R() - 0.5) * 0.5, lw = width * (0.6 + R() * 0.6);
+        wrapDraw(() => { g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (R() - 0.5) * 30, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); });
+      }
+    }
+    for (const [col, n, size] of s.poly || []) {   // 각진 분할 위장
+      g.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const x = R() * w, y = R() * h, k = 4 + Math.floor(R() * 3), pts = Array.from({ length: k }, (_, j) => { const a = j / k * 6.28 + R() * 0.6, r = size * (0.6 + R() * 0.8); return [Math.cos(a) * r, Math.sin(a) * r * 0.7]; });
+        wrapDraw(() => { g.beginPath(); pts.forEach(([px, py], j) => j ? g.lineTo(x + px, y + py) : g.moveTo(x + px, y + py)); g.fill(); });
+      }
+    }
+    if (s.dots) { const dc = typeof s.dots === 'string' ? s.dots : '#56623c'; for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? s.base : dc; g.beginPath(); g.arc(R() * w, R() * h, 2 + R() * 3, 0, 7); g.fill(); } }
+    if (s.wash) {   // 겨울 백색 칠: 손으로 대충 칠해 바탕색이 군데군데 비침
+      g.fillStyle = s.wash; g.globalAlpha = 0.92; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+      g.fillStyle = s.base;
+      for (let i = 0; i < 70; i++) { const x = R() * w, y = R() * h; g.globalAlpha = 0.3 + R() * 0.5; g.beginPath(); g.ellipse(x, y, 4 + R() * 22, 2 + R() * 8, R() * 3, 0, 7); g.fill(); }
+      for (let i = 0; i < 300; i++) { g.globalAlpha = 0.25; g.fillRect(R() * w, R() * h, 1 + R() * 2, 6 + R() * 30); }   // 붓 자국
+      g.globalAlpha = 1;
+    }
     for (let i = 0; i < 9000; i++) { g.fillStyle = R() > 0.5 ? 'rgba(255,250,230,0.05)' : 'rgba(30,25,15,0.08)'; g.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
     for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(45,38,25,0.07)'; g.fillRect(R() * w, R() * h, 1 + R() * 2, 20 + R() * 90); } // 빗물 자국
     for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(120,110,95,0.12)'; g.fillRect(R() * w, R() * h, 3 + R() * 10, 1 + R() * 2); } // 긁힘
@@ -2281,6 +2495,16 @@ function details(c, d) {
       c.add(cylX(0.06, 0.12, 8), m.metal, c.root, s * (g.xc - g.tw / 2 - 0.08), idl.y, idl.z);                                                         // 궤도 장력 조절기
       for (let k = 0; k < 3; k++) c.add(box(0.08, 0.04, 0.12), m.metal, c.root, s * w * 0.3, base + 0.02, -l * 0.15 - k * 0.5);                         // 갑판 고정쇠
     }
+    // 개척 공구 (삽·도끼·쇠지렛대·대형 망치) — 왼쪽 갑판 가장자리에 고정
+    const tx = -(w / 2 - 0.14), ty = base + 0.04, z0 = -l * 0.08;
+    c.add(cylZ(0.022, 1.05, 6), m.wood, c.root, tx, ty, z0 - 0.5); c.add(box(0.2, 0.025, 0.28), m.metal, c.root, tx, ty, z0 - 1.15);                 // 삽
+    c.add(cylZ(0.024, 0.8, 6), m.wood, c.root, tx + 0.13, ty, z0 - 0.45); c.add(box(0.05, 0.16, 0.12), m.metal, c.root, tx + 0.13, ty + 0.05, z0 - 0.08);  // 도끼
+    c.add(cylZ(0.016, 1.4, 6), m.metal, c.root, tx + 0.24, ty, z0 - 0.75);                                                                           // 쇠지렛대
+    c.add(cylZ(0.022, 0.9, 6), m.wood, c.root, tx + 0.34, ty, z0 - 0.5); c.add(cylX(0.05, 0.22, 8), m.metal, c.root, tx + 0.34, ty, z0 - 0.98);       // 대형 망치
+    for (const k of [0.15, 1.0]) c.add(box(0.42, 0.05, 0.04), m.metal, c.root, tx + 0.17, ty + 0.03, z0 - k);                                       // 고정 띠
+    // 미등 (빨간 렌즈) + 뒷판 공구함
+    const red = new T.MeshStandardMaterial({ color: 0x701010, emissive: 0x300000, roughness: 0.3 });
+    for (const s of [-1, 1]) { c.add(box(0.12, 0.09, 0.05), m.metal, c.root, s * w * 0.4, base - 0.12, -l / 2 - 0.05); c.add(box(0.08, 0.05, 0.03), red, c.root, s * w * 0.4, base - 0.12, -l / 2 - 0.08); }
     // 배기구 그을음 (뒷판의 검은 얼룩)
     const soot = new T.Mesh(new T.PlaneGeometry(w * 0.7, h * 0.8), new T.MeshStandardMaterial({ map: sootTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     soot.position.set(0, 0.5 + h * 0.55, -l / 2 - 0.12); soot.rotation.y = PI; soot.userData.keep = true; c.root.add(soot);
@@ -2360,6 +2584,9 @@ function commander(c, crew, x, y, z, nation) {
   put(head, new T.SphereGeometry(0.1, 14, 12), skin, 0, 0, 0).scale.set(0.95, 1.08, 1);
   put(head, new T.SphereGeometry(0.02, 6, 4), skin, 0, -0.01, 0.1);                           // 코
   for (const s of [-1, 1]) { put(head, new T.SphereGeometry(0.03, 6, 6), skin, s * 0.097, 0, 0).scale.set(0.5, 1, 0.8); put(head, new T.SphereGeometry(0.012, 6, 4), black, s * 0.035, 0.02, 0.09); } // 귀·눈
+  for (const s of [-1, 1]) put(head, box(0.045, 0.012, 0.015), dark, s * 0.037, 0.045, 0.092, 0, 0, s * -0.15);       // 눈썹
+  put(head, box(0.045, 0.01, 0.012), M(0x8a5a48), 0, -0.05, 0.093);                                                       // 입
+  put(head, new T.SphereGeometry(0.075, 10, 6), skin, 0, -0.045, 0.03).scale.set(1, 0.7, 1);                              // 턱
   // 머리에 쓴 것 (국적별)
   if (nation === 'de') {
     put(head, cylY(0.105, 0.06, 14), hat, 0, 0.08, 0); put(head, box(0.16, 0.015, 0.07), hat, 0, 0.055, 0.09);                 // 정모
@@ -2418,6 +2645,8 @@ const EXTRAS = {
     antenna(c, c.t, 0.65, 0.9, -1.0, 2.6);
     jerry(c, c.root, 1.0, 1.72, -2.45); jerry(c, c.root, 0.78, 1.72, -2.45);
     c.add(cylX(0.2, 1.7, 12), tarpMat(), c.root, -0.5, 1.92, -2.35);                       // 말아 둔 방수포
+    c.add(cylY(0.14, 0.12, 12), c.m.metal, c.t, -0.35, 0.93, -0.65);                          // 포탑 환기구
+    for (let i = 0; i < 4; i++) c.add(box(0.5, 0.06, 0.16), c.m.link, c.t, -0.3, 0.92, 0.2 - i * 0.18).rotation.z = 0.05; // 포탑 위 예비 궤도판
     for (const s of [1, -1]) c.add(box(0.4, 0.3, 0.6), tarpMat(), c.root, s * 0.6, 1.85, -1.1); // 배낭
     for (let i = 0; i < 6; i++) c.add(box(0.55, 0.25, 0.35), tarpMat(), c.root, -0.75 + (i % 3) * 0.55, 1.55 + Math.floor(i / 3) * 0.2, 2.45 - Math.floor(i / 3) * 0.12); // 전면 모래주머니
   },
@@ -2429,6 +2658,11 @@ const EXTRAS = {
     antenna(c, c.t, -0.85, 0.82, -0.7, 2.3);
     for (const s of [1, -1]) c.add(cylZ(0.12, 2.6, 8), c.m.wood, c.root, s * 1.36, 1.5, -1.1);   // 통나무 (자력 탈출용)
     c.add(box(0.9, 0.35, 0.5), c.m.metal, c.root, 0.6, 1.75, -2.2);                               // 공구함
+    for (const s of [1, -1]) {                                                                     // 탑승 보병용 손잡이 + 측면 예비 궤도
+      c.add(cylZ(0.02, 1.3, 6), c.m.metal, c.t, s * 1.22, 0.55, -0.15);
+      for (const z of [0.45, -0.75]) c.add(cylX(0.018, 0.12, 6), c.m.metal, c.t, s * 1.16, 0.55, z);
+      for (let i = 0; i < 3; i++) c.add(box(0.05, 0.2, 0.5), c.m.link, c.root, s * 1.52, 1.12, 1.9 - i * 0.52);
+    }
   },
   tiger(c, crew) {
     for (const s of [1, -1]) { weld(c, s * 1.7, 1.05, 2.66, s * 1.7, 1.8, 2.62); weld(c, s * 1.7, 1.8, 2.62, s * 1.7, 1.8, -3.1); }
@@ -2438,6 +2672,9 @@ const EXTRAS = {
     c.add(box(1.3, 0.55, 0.07), c.m.link, c.root, 0, 1.45, 2.7);                                  // 전면 예비 궤도
     for (const s of [1, -1]) jerry(c, c.root, s * 1.35, 1.8, -2.6, PI / 2);
     c.add(cylZ(0.05, 1.2, 6), c.m.wood, c.root, -0.9, 1.84, 1.6);                                 // 잭 받침
+    c.add(box(1.5, 0.5, 0.45), c.m.paint, c.t, 0, 0.55, -1.72);                                   // 포탑 뒤 적재함(게펙카스텐)
+    for (const s of [1, -1]) { c.add(cylZ(0.24, 0.9, 14), c.m.paint, c.root, s * 0.75, 1.55, -3.35); c.add(cylZ(0.25, 0.06, 14), c.m.metal, c.root, s * 0.75, 1.55, -2.9); } // 파이펠 공기 필터
+    for (const s of [1, -1]) c.add(cylZ(0.025, 3.4, 5), c.m.metal, c.root, s * 1.72, 1.6, -0.3);  // 견인 케이블
   },
   panther(c, crew) {
     for (const s of [1, -1]) { weld(c, s * 1.65, 1.0, 3.45, s * 1.3, 1.7, 2.45); weld(c, s * 1.3, 1.7, 2.45, s * 1.3, 1.7, -3.05); }
@@ -2446,6 +2683,9 @@ const EXTRAS = {
     antenna(c, c.root, 1.25, 1.7, -2.8, 2.2);
     for (const s of [1, -1]) { c.add(new T.TorusGeometry(0.3, 0.03, 6, 16, PI * 1.6), c.m.metal, c.root, s * 0.9, 1.72, -2.4).rotation.x = -PI / 2; } // 견인 케이블 감은 것
     c.add(box(0.5, 0.06, 1.0), c.m.metal, c.root, 0, 1.73, -1.0);
+    for (const s of [1, -1]) { c.add(box(0.6, 0.45, 0.55), c.m.paint, c.root, s * 0.85, 1.35, -3.65); c.add(box(0.62, 0.04, 0.57), c.m.metal, c.root, s * 0.85, 1.58, -3.65); } // 뒤 적재함 2개
+    for (const s of [1, -1]) for (let i = 0; i < 3; i++) c.add(box(0.05, 0.42, 0.24), c.m.link, c.t, s * 1.24, 0.45, 0.4 - i * 0.27);   // 포탑 옆 예비 궤도
+    c.add(cylZ(0.06, 2.6, 8), c.m.metal, c.root, 1.45, 1.6, -0.6);                                // 청소봉 통
   },
   churchill(c, crew) {
     for (const s of [1, -1]) for (const y of [0.65, 1.7]) bolts(c, c.root, s * 1.6, y, 3.1, -3.1, 16);         // 측면 상자 볼트
@@ -2456,6 +2696,9 @@ const EXTRAS = {
     c.add(box(1.4, 0.4, 0.6), c.m.metal, c.root, 0, 2.1, -3.2);                                    // 뒤 적재함
     c.add(cylX(0.22, 1.6, 12), tarpMat(), c.root, 0, 2.15, -2.75);
     jerry(c, c.root, 0.9, 1.9, -3.25); jerry(c, c.root, -0.9, 1.9, -3.25);
+    jerry(c, c.root, 0.9, 1.9, -3.25); jerry(c, c.root, -0.9, 1.9, -3.25);
+    for (const s of [1, -1]) for (let i = 0; i < 3; i++) c.add(box(0.05, 0.4, 0.3), c.m.link, c.t, s * 1.13, 0.5, 0.55 - i * 0.33);   // 포탑 옆 예비 궤도
+    c.add(box(1.5, 0.35, 0.25), c.m.metal, c.root, 0, 1.75, 3.55);                                 // 전면 공구함
   },
   cromwell(c, crew) {
     fender(c, -3.1, 3.1, 1.02, true);
@@ -2465,6 +2708,8 @@ const EXTRAS = {
     antenna(c, c.t, -0.85, 0.9, -0.75, 2.4);
     jerry(c, c.root, 0.7, 1.6, -2.9); jerry(c, c.root, -0.7, 1.6, -2.9);
     c.add(cylX(0.2, 1.6, 12), tarpMat(), c.root, 0, 1.82, -2.5);
+    c.add(box(1.7, 0.38, 0.4), c.m.paint, c.t, 0, 0.45, -1.32);                                    // 포탑 뒤 적재함
+    for (const s of [1, -1]) for (let k = 0; k < 2; k++) c.add(cylZ(0.045, 0.3, 8), c.m.metal, c.t, s * (0.5 + k * 0.12), 0.95, 0.9).rotation.x = -0.6;   // 연막 발사기
   },
 };
 
@@ -2472,7 +2717,8 @@ const EXTRAS = {
 function build(THREE, utils, type, d, opts = {}) {
   T = THREE;
   const spec = SPECS[type];
-  const paint = new T.MeshStandardMaterial({ map: paintTex(spec.scheme), roughness: 0.78, metalness: 0.28 });
+  const skin = window.Sim && window.Sim.skinOf ? window.Sim.skinOf(type, opts.skin) : null;
+  const paint = new T.MeshStandardMaterial({ map: skin ? paintTex(type + '_' + skin.id, skin) : paintTex(spec.scheme), roughness: 0.78, metalness: 0.28 });
   if (spec.scheme === 'tiger' || spec.scheme === 'panther') { paint.bumpMap = zimmeritTex(); paint.bumpScale = 0.6; }
   const paint2 = paint.clone(); paint2.side = T.DoubleSide; paint2.bumpMap = null;
   const m = {
@@ -2528,7 +2774,7 @@ function build(THREE, utils, type, d, opts = {}) {
     trackMeshes[side > 0 ? 0 : 1] = tm;
     trackMats[side > 0 ? 0 : 1].userData.linkLen = rb.linkLen;
     for (const [z, y, r, dx] of g.wheels) wheels.push({ kind: 'road', side, x: side * (g.xc + (dx || 0)), y, z, r, w: g.wheelW });
-    for (const [z, y, r] of g.rollers || []) wheels.push({ kind: 'road', side, x: side * g.xc, y, z, r, w: g.tw * 0.5 });
+    for (const [z, y, r] of g.rollers || []) wheels.push({ kind: 'road', roller: true, side, x: side * g.xc, y, z, r, w: g.tw * 0.5 });
     const spr = g.sprocket === 'rear' ? g.rear : g.front, idl = g.sprocket === 'rear' ? g.front : g.rear;
     wheels.push({ kind: 'sprocket', side, x: side * g.xc, y: spr.y, z: spr.z, r: spr.r - 0.05, w: g.tw * 0.6 });
     wheels.push({ kind: 'road', side, x: side * g.xc, y: idl.y, z: idl.z, r: idl.r - 0.05, w: g.tw * 0.6 });
@@ -2539,7 +2785,7 @@ function build(THREE, utils, type, d, opts = {}) {
   const dist = [0, 0], mtx = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pv = new T.Vector3(), AX = new T.Vector3(1, 0, 0);
   const placeWheels = () => {
     for (const { im, list } of wheelSets) {
-      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y, w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), w.gone ? sc.set(0, 0, 0) : sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
+      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y + (w.dy || 0), w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), w.gone ? sc.set(0, 0, 0) : sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
       im.instanceMatrix.needsUpdate = true;
     }
   };
@@ -2591,8 +2837,10 @@ function build(THREE, utils, type, d, opts = {}) {
     },
     mats: [paint, paintT, paint2, m.metal, m.rubber, m.wood, m.link, ...trackMats, ...decalMats],
     // vL, vR: 왼쪽(+x)·오른쪽 궤도 속도 (m/s)
-    animate(dt, vL, vR) {
+    // ground(x, z): 차체 좌표 바퀴 자리에서 땅까지의 높이 차 → 바퀴마다 따로 오르내림(개별 서스펜션)
+    animate(dt, vL, vR, ground) {
       dist[0] += vL * dt; dist[1] += vR * dt;
+      if (ground) for (const w of wheels) if (w.kind === 'road' && !w.roller) w.dy = (w.dy || 0) + (Math.max(-0.1, Math.min(0.12, ground(w.x, w.z))) - (w.dy || 0)) * Math.min(1, dt * 14);
       placeWheels();
       trackMats.forEach((mt, i) => { mt.map.offset.y = dist[i] / mt.userData.linkLen; });
     },
@@ -2748,7 +2996,7 @@ function build(THREE, utils, game) {
     const geo = new T.PlaneGeometry(1000, 1000, 256, 256).rotateX(-PI / 2);
     const pos = geo.attributes.position, colors = [];
     const C = hex => new T.Color(hex);
-    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(env.road ?? 0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), c = new T.Color();
+    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(env.road ?? 0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), mud = C(0x4d4a44), wadi = C(env.wadi ?? 0x8a5a3a), c = new T.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), y = H(x, z);
       pos.setY(i, y);
@@ -2764,7 +3012,11 @@ function build(THREE, utils, game) {
       }
       const re = roadEdge(x, z);
       if (re < 2.5) c.lerp(road, Math.min(1, (2.5 - re) / 3) * 0.7);
-      if (Math.hypot(x, z) < 26) c.lerp(cob, 0.6);
+      if (Math.hypot(x, z) < 26 && !(map.terrain.channels || []).length) c.lerp(cob, 0.6);
+      for (const ch of map.terrain.channels || []) {   // 수로 바닥: 협곡은 붉은 바위·자갈색, 강가는 젖은 흙
+        const cut = window.Sim.channelCut(ch, map.bridges, x, z);
+        if (cut > 0.3 && ch.depth < 8) c.lerp(ch.water ? mud : wadi, Math.min(0.85, cut / ch.depth));
+      }
       for (const [cx, cz, r] of craters) {
         const d = Math.hypot(x - cx, z - cz);
         if (d < r * 1.6) c.lerp(d < r ? burnt : dirt, d < r ? 0.85 * (1 - d / r) ** 0.5 : 0.5 * (1 - (d - r) / (r * 0.6)));
@@ -2807,29 +3059,203 @@ function build(THREE, utils, game) {
     }
   }
 
+  // ── 강물 (수로를 따라 띠) + 돌다리 ──
+  for (const c of map.terrain.channels || []) {
+    if (!c.water) continue;
+    const pts = [];
+    for (let i = 1; i < c.pts.length; i++) { const [x1, z1] = c.pts[i - 1], [x2, z2] = c.pts[i], n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 3); for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push([x1 + (x2 - x1) * k / n, z1 + (z2 - z1) * k / n]); }
+    const pos = [], uv = [], idx = [];
+    let s = 0, lastY = null;
+    const nearBridge = (x, z) => (map.bridges || []).some(b => { const a = window.Sim.bridgeAxis(b); return distSeg(x, z, ...a) < b.w / 2 + 9; });
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      if (i) s += 3;
+      const y = lastY != null && nearBridge(p[0], p[1]) ? lastY : (lastY = H(p[0], p[1]) + c.depth * 0.55);   // 다리 밑은 앞 수면 높이 유지
+      for (const sd of [-1, 1]) { pos.push(p[0] - tz * sd * (c.w / 2 + 2.5), y, p[1] + tx * sd * (c.w / 2 + 2.5)); uv.push(sd < 0 ? 0 : 1, s / 20); }
+      if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+    });
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const wt = tex(env.ice ? 'ice' : 'water', 128, 256, (g, w, h, R) => {
+      g.fillStyle = env.ice ? '#7f97a4' : '#3f5560'; g.fillRect(0, 0, w, h);
+      if (env.ice) { g.strokeStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 40; i++) { g.lineWidth = 0.5 + R(); g.beginPath(); let x = R() * w, y = R() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) g.lineTo(x += (R() - 0.5) * 40, y += (R() - 0.5) * 40); g.stroke(); }
+        for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(70,95,110,.35)'; g.beginPath(); g.ellipse(R() * w, R() * h, 6 + R() * 18, 4 + R() * 10, R() * 3, 0, 7); g.fill(); } }   // 얼음 금·녹은 자리
+      else for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(255,255,255,${0.05 + R() * 0.12})`; g.fillRect(R() * w, R() * h, 6 + R() * 18, 1); }   // 물결
+    });
+    const wm = new T.Mesh(geo, std({ map: wt, color: 0xffffff, roughness: env.ice ? 0.25 : 0.08, metalness: env.ice ? 0.1 : 0.3, transparent: true, opacity: env.ice ? 0.96 : 0.88 }));
+    wm.receiveShadow = true; group.add(wm);
+  }
+  for (const b of map.bridges || []) {
+    const y = H(b.x, b.z), deep = 5.2, archR = Math.min(4.2, b.len / 5);
+    const sh = new T.Shape([new T.Vector2(-b.len / 2, -deep), new T.Vector2(b.len / 2, -deep), new T.Vector2(b.len / 2, 0.35), new T.Vector2(-b.len / 2, 0.35)]);
+    const hole = new T.Path(); hole.absarc(0, -deep, archR, 0, PI, false); sh.holes.push(hole);                                   // 가운데 아치
+    const side = new T.ExtrudeGeometry(sh, { depth: b.w, bevelEnabled: false }).translate(0, 0, -b.w / 2).rotateY(PI / 2);
+    const bm = new T.Mesh(side, std({ map: TEX.stone(0.25, 0.25) }));
+    bm.position.set(b.x, y, b.z); bm.rotation.y = b.rot; shadowy(bm); group.add(bm);
+    const deck = new T.Mesh(new T.BoxGeometry(b.w - 1, 0.1, b.len), std({ map: TEX.road(), transparent: true, roughness: 1 }));   // 바퀴 자국 난 노면
+    deck.position.set(b.x, y + 0.4, b.z); deck.rotation.y = b.rot; deck.receiveShadow = true; group.add(deck);
+  }
+
   // ── 인스턴싱 도우미 ──
   const instOf = (geo, mat, n, cast = true) => { const m = shadowy(new T.InstancedMesh(geo, mat, Math.max(1, n)), cast); m.count = n; group.add(m); return m; };
   const kinds = {};
   for (const o of game.obstacles) {
-    const key = o.kind === 'tree' ? 'tree_' + (o.leaf || 'pine') : o.kind;
+    const key = o.kind === 'tree' ? 'tree_' + (o.leaf || 'pine') + '_' + ((o.i ?? 0) % 3) : o.kind === 'soldier' ? `soldier_${o.side || 0}_${o.pose || 0}` : o.kind;   // 나무: 종마다 모양 3가지, 병사: 진영·자세별
     (kinds[key] ||= []).push(o);
     o.instKey = key; o.inst = kinds[key].length - 1;
   }
   const N = k => (kinds[k] || []).length;
-  const leafMat = std({ color: 0xffffff, roughness: 1 });
-  const barkMat = std({ color: 0x4a3826, roughness: 1 });
+  const leafMat = std({ color: 0xffffff, roughness: 1, side: T.DoubleSide });
+  const barkMat = std({ color: 0xffffff, roughness: 1 });   // 줄기 색은 인스턴스마다 (자작나무는 흰색)
   const pineGeos = [new T.CylinderGeometry(0.22, 0.34, 4, 6).translate(0, 2, 0), new T.ConeGeometry(2.4, 5.5, 8).translate(0, 5.5, 0), new T.ConeGeometry(1.7, 4.2, 8).translate(0, 8.2, 0)];
-  const oakGeos = [new T.CylinderGeometry(0.25, 0.42, 5, 7).translate(0, 2.5, 0),
-    merge(utils, [[new T.IcosahedronGeometry(1, 1), 0, 6.3, 0, 0, 0, 0, 3.1, 2.4, 3.1], [new T.IcosahedronGeometry(1, 1), 1.4, 7.6, 0.6, 0, 0, 0, 2.1, 1.8, 2.1], [new T.IcosahedronGeometry(1, 1), -1.3, 7.2, -0.8, 0, 0, 0, 2.0, 1.7, 2.0]])];
+  // ── 사실적인 나무: 층층이 처진 가지(침엽수) / 굵은 가지 + 잎 뭉치 여러 개(활엽수) ──
+  const wob = (a, ph, k = 1) => Math.sin(a * 3 + ph) * 0.5 + Math.sin(a * 5 + ph * 2.3) * 0.3 * k + Math.sin(a * 8 + ph * 0.7) * 0.2;
+  const nz = (x, y, z, ph) => Math.sin(x * 1.7 + ph) * Math.sin(y * 1.9 + ph * 1.3) * Math.sin(z * 2.1 + ph * 0.7) + 0.5 * Math.sin(x * 3.9 + y * 3.1 - z * 2.7 + ph);
+  const lumpy = (r, ph, amt = 0.28) => {                // 표면이 울퉁불퉁한 잎 뭉치
+    const g = new T.IcosahedronGeometry(r, 2), P = g.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const n = v.clone().normalize(); v.addScaledVector(n, nz(n.x * 2, n.y * 2, n.z * 2, ph) * r * amt); P.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals(); return g;
+  };
+  const tier = (r, h, y, ph, droop) => {               // 끝이 들쭉날쭉하고 아래로 처진 침엽수 가지 한 층
+    const g = new T.ConeGeometry(r, h, 14, 3, true), P = g.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i); const a = Math.atan2(v.z, v.x), t = (h / 2 - v.y) / h;   // t: 0 꼭대기 → 1 아래 끝
+      const k = 1 + wob(a, ph) * 0.32 * t; v.x *= k; v.z *= k; v.y -= droop * t * t * (0.7 + 0.3 * wob(a, ph + 1));
+      P.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals(); return g.translate(0, y, 0);
+  };
+  const branch = (len, r, x, y, z, tilt, yaw) => [new T.CylinderGeometry(r * 0.45, r, len, 6).translate(0, len / 2, 0), x, y, z, tilt * Math.cos(yaw), 0, -tilt * Math.sin(yaw)];
+  function makeTree(kind, v) {
+    const TR = rng(kind.length * 131 + v * 17 + 5), bark = [], leaf = [];
+    if (kind === 'palm') {   // 야자수: 휘어진 마디 줄기 + 늘어진 잎
+      const H = 6.5 + v * 0.8, lean = 0.12 + v * 0.06; let px = 0, py = 0;
+      for (let i = 0; i < 8; i++) { const t = i / 8, nx = Math.sin(t * 1.4) * lean * H * 0.4, ny = (i + 1) / 8 * H; bark.push([new T.CylinderGeometry(0.17 - t * 0.05, 0.22 - t * 0.05, Math.hypot(nx - px, H / 8) + 0.05, 8), (px + nx) / 2, (py + ny) / 2, 0, 0, 0, -Math.atan2(nx - px, H / 8)]); bark.push([new T.TorusGeometry(0.2 - t * 0.05, 0.03, 4, 10), nx, ny, 0, PI / 2]); px = nx; py = ny; }
+      for (let k = 0; k < 9; k++) {
+        const a = k / 9 * PI * 2 + TR() * 0.3, g = new T.PlaneGeometry(0.75, 3.4, 1, 6), P = g.attributes.position;
+        for (let j = 0; j < P.count; j++) { const yy = P.getY(j) + 1.7, t = yy / 3.4; P.setXYZ(j, P.getX(j) * Math.sin(t * PI) * 1.2, -t * t * 1.6, yy); }
+        g.computeVertexNormals(); leaf.push([g, px, py, 0, -0.35, a, 0]);
+      }
+      leaf.push([lumpy(0.35, TR() * 6), px, py - 0.1, 0]);   // 열매 뭉치
+    } else if (kind === 'pine') {
+      const H = 9.5 + v * 0.9, n = 6 + v;
+      bark.push([new T.CylinderGeometry(0.12, 0.34, H, 7).translate(0, H / 2, 0)]);
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), r = 2.7 * (1 - t) ** 0.9 + 0.45, y = 2.4 + t * (H - 2.6);
+        leaf.push([tier(r, 1.9 + (1 - t) * 1.4, y, TR() * 6, 0.55 + 0.4 * (1 - t)), (TR() - 0.5) * 0.25, 0, (TR() - 0.5) * 0.25, 0, TR() * 6]);
+      }
+      for (let i = 0; i < 4; i++) bark.push(branch(1.3, 0.07, 0, 1.6 + i * 0.5, 0, 1.9, TR() * 6));   // 아래쪽 마른 가지
+    } else {
+      const fruit = kind === 'fruit', birch = kind === 'oak' && v === 2;
+      const H = fruit ? 2.6 : birch ? 6.5 : 4.2 + v * 0.5, rT = birch ? 0.2 : fruit ? 0.26 : 0.4;
+      bark.push([new T.CylinderGeometry(rT * 0.6, rT, H, 8).translate(0, H / 2, 0), 0, 0, 0, (TR() - 0.5) * 0.08, 0, (TR() - 0.5) * 0.08]);
+      bark.push([new T.CylinderGeometry(rT * 1.05, rT * 1.5, 0.6, 8).translate(0, 0.3, 0)]);   // 밑동 뿌리 퍼짐
+      const nb = birch ? 3 : 4 + v, tips = [];
+      for (let i = 0; i < nb; i++) {
+        const yaw = i / nb * 6.28 + TR() * 0.8, tilt = (birch ? 0.35 : fruit ? 0.95 : 0.7) + TR() * 0.35, len = (birch ? 2.2 : fruit ? 2.4 : 3.2) + TR() * 1.2, y0 = H * (0.75 + TR() * 0.2);
+        bark.push(branch(len, rT * 0.55, 0, y0, 0, tilt, yaw));
+        tips[i] = [Math.sin(tilt) * Math.sin(yaw) * len, y0 + Math.cos(tilt) * len, Math.sin(tilt) * Math.cos(yaw) * len];
+      }
+      tips.push([0, H + (birch ? 2.4 : 1.6), 0]);
+      for (const [x, y, z] of tips) {
+        const k = birch ? 2 : 3;
+        for (let j = 0; j < k; j++) {
+          const r = (birch ? 1.0 : fruit ? 1.25 : 1.55) * (0.75 + TR() * 0.5);
+          leaf.push([lumpy(1, TR() * 6), x + (TR() - 0.5) * 1.6, y + (TR() - 0.3) * 1.2, z + (TR() - 0.5) * 1.6, 0, TR() * 6, 0, r, r * (birch ? 1.35 : 0.85), r]);
+        }
+      }
+    }
+    return [merge(utils, bark), merge(utils, leaf)];
+  }
+  // ── 보병·대전차포 (정점 색으로 한 덩어리) ──
+  function mergeC(parts) {   // [geo, color, pos, quat, scale]
+    return utils.mergeGeometries(parts.map(([g, c, p, q, sc]) => {
+      const gg = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(new T.Matrix4().compose(p, q || new T.Quaternion(), sc || new T.Vector3(1, 1, 1)));
+      for (const k of Object.keys(gg.attributes)) if (!['position', 'normal'].includes(k)) gg.deleteAttribute(k);
+      const cc = new T.Color(c), n = gg.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3);
+      gg.setAttribute('color', new T.BufferAttribute(a, 3)); return gg;
+    }), false);
+  }
+  const V = (x, y, z) => new T.Vector3(x, y, z), UPV = V(0, 1, 0);
+  function soldierGeo(side, pose) {
+    const P = [], U = side ? 0x5d6256 : 0x5a5838, Ud = side ? 0x464a42 : 0x45432b, SK = 0xc99a74, BOOT = 0x2a2018, WEB = side ? 0x2f2a22 : 0x7a6a45, HEL = side ? 0x4d5249 : 0x4f5232, WOOD = 0x5a3b22, MET = 0x222222;
+    const part = (g, c, p, q, sc) => P.push([g, c, p, q, sc]);
+    const limb = (a, b, r, c, r2 = r) => { const d = b.clone().sub(a), L = d.length(); part(new T.CylinderGeometry(r2, r, L, 7), c, a.clone().addScaledVector(d, 0.5), new T.Quaternion().setFromUnitVectors(UPV, d.normalize())); part(new T.SphereGeometry(r2 * 1.05, 7, 5), c, b); };
+    const kneel = pose === 2, dy = kneel ? -0.45 : 0, aim = pose === 1 || pose === 2;
+    // 다리 (무릎 꿇기: 한쪽 무릎은 땅에)
+    const legs = kneel ? [[V(-0.1, 0.55, 0), V(-0.1, 0.5, 0.45), V(-0.1, 0.06, 0.48)], [V(0.1, 0.55, 0), V(0.1, 0.09, 0.08), V(0.1, 0.1, -0.38)]]
+      : [[V(-0.1, 0.95, 0), V(-0.1, 0.5, aim ? 0.08 : 0.02), V(-0.1, 0.08, aim ? 0.12 : 0)], [V(0.1, 0.95, 0), V(0.11, 0.5, -0.02), V(0.12, 0.08, aim ? -0.12 : 0)]];
+    for (const [h, k, f] of legs) { limb(h, k, 0.075, U, 0.065); limb(k, f, 0.065, Ud, 0.055); part(new T.BoxGeometry(0.12, 0.1, 0.27), BOOT, f.clone().add(V(0, -0.02, 0.06))); }
+    // 몸통·벨트·탄입대·배낭
+    const ty = 0.95 + dy;
+    part(new T.CylinderGeometry(0.19, 0.16, 0.6, 9).scale(1, 1, 0.68), U, V(0, ty + 0.3, aim ? 0.03 : 0), new T.Quaternion().setFromAxisAngle(V(1, 0, 0), aim ? 0.18 : 0));
+    part(new T.CylinderGeometry(0.17, 0.17, 0.07, 9).scale(1, 1, 0.72), WEB, V(0, ty + 0.04, 0));
+    for (const sx of [-0.09, 0.09]) part(new T.BoxGeometry(0.1, 0.09, 0.06), WEB, V(sx, ty + 0.06, 0.13));
+    for (const sx of [-1, 1]) part(new T.BoxGeometry(0.045, 0.62, 0.02), WEB, V(sx * 0.08, ty + 0.32, 0.12), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), sx * 0.12));   // 멜빵
+    part(new T.BoxGeometry(0.3, 0.32, 0.14), WEB, V(0, ty + 0.38, aim ? -0.12 : -0.16));
+    part(new T.CylinderGeometry(0.05, 0.05, 0.26, 7), Ud, V(0, ty + 0.58, aim ? -0.12 : -0.16), new T.Quaternion().setFromAxisAngle(V(0, 0, 1), PI / 2));   // 말아 둔 담요
+    part(new T.CylinderGeometry(0.035, 0.035, 0.12, 6), WOOD, V(0.16, ty - 0.02, -0.08));   // 야전삽 자루
+    // 머리·얼굴·헬멧
+    const hy = ty + 0.72, hz = aim ? 0.12 : 0.02;
+    part(new T.CylinderGeometry(0.05, 0.055, 0.1, 7), SK, V(0, hy - 0.11, hz * 0.7));
+    part(new T.SphereGeometry(0.105, 10, 8).scale(0.92, 1.05, 1), SK, V(0, hy, hz));
+    part(new T.SphereGeometry(0.022, 5, 4), SK, V(0, hy - 0.01, hz + 0.1));
+    for (const sx of [-1, 1]) part(new T.SphereGeometry(0.013, 5, 4), 0x1a1410, V(sx * 0.035, hy + 0.02, hz + 0.09));
+    if (side) {   // 독일식 철모: 옆·뒤가 내려온 모양
+      part(new T.SphereGeometry(0.135, 12, 6, 0, PI * 2, 0, PI / 2), HEL, V(0, hy + 0.02, hz - 0.01));
+      part(new T.CylinderGeometry(0.135, 0.16, 0.08, 12, 1, true), HEL, V(0, hy - 0.02, hz - 0.015));
+    } else {      // 미군 M1 철모 + 테두리
+      part(new T.SphereGeometry(0.135, 12, 6, 0, PI * 2, 0, PI / 2).scale(1, 0.9, 1.05), HEL, V(0, hy + 0.03, hz));
+      part(new T.CylinderGeometry(0.155, 0.155, 0.015, 12), HEL, V(0, hy + 0.03, hz));
+      part(new T.BoxGeometry(0.2, 0.01, 0.02), WEB, V(0, hy - 0.08, hz + 0.05));   // 턱끈
+    }
+    // 팔 + 소총
+    const sh = [V(-0.2, ty + 0.55, aim ? 0.06 : 0), V(0.2, ty + 0.55, aim ? 0.06 : 0)];
+    let hands, rifle;
+    if (aim) { hands = [V(-0.04, ty + 0.48, 0.52), V(0.07, ty + 0.55, 0.16)]; rifle = [V(0.06, ty + 0.6, 0.0), V(-0.02, ty + 0.5, 1.05)]; }
+    else if (pose === 3) { hands = [V(-0.06, hy - 0.02, hz + 0.2), V(0.06, hy - 0.02, hz + 0.2)]; rifle = [V(0.12, ty + 0.85, -0.2), V(-0.18, ty - 0.1, -0.2)]; }
+    else { hands = [V(-0.24, ty + 0.05, 0.05), V(0.2, ty + 0.2, 0.18)]; rifle = [V(0.22, ty - 0.1, 0.12), V(0.17, ty + 0.95, 0.2)]; }
+    hands.forEach((h, i) => { const el = sh[i].clone().lerp(h, 0.5).add(V((i ? 1 : -1) * 0.06, -0.12, -0.02)); limb(sh[i], el, 0.058, U, 0.05); limb(el, h, 0.05, U, 0.045); part(new T.SphereGeometry(0.04, 6, 5), SK, h); });
+    { const d = rifle[1].clone().sub(rifle[0]), L = d.length(), q = new T.Quaternion().setFromUnitVectors(UPV, d.clone().normalize());
+      part(new T.BoxGeometry(0.045, L * 0.72, 0.075), WOOD, rifle[0].clone().addScaledVector(d, 0.36), q);
+      part(new T.CylinderGeometry(0.014, 0.014, L * 0.32, 5), MET, rifle[0].clone().addScaledVector(d, 0.84), q);
+      part(new T.BoxGeometry(0.035, 0.14, 0.05), MET, rifle[0].clone().addScaledVector(d, 0.5), q); }
+    if (pose === 3) part(new T.BoxGeometry(0.14, 0.06, 0.12), MET, V(0, hy - 0.0, hz + 0.16));   // 쌍안경
+    return mergeC(P);
+  }
+  function atGunGeo() {
+    const P = [], G = 0x6d6e58, D = 0x3a3a33, R0 = 0x1c1c1a, part = (g, c, p, q) => P.push([g, c, p, q]);
+    part(new T.BoxGeometry(1.9, 1.05, 0.05), G, V(0, 0.95, 0.35), new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -0.15));       // 방패
+    part(new T.BoxGeometry(0.5, 0.35, 0.06), G, V(-0.55, 1.6, 0.42), new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -0.15));
+    part(new T.CylinderGeometry(0.05, 0.06, 2.9, 10).rotateX(PI / 2), D, V(0, 1.0, 1.6));                                          // 포신
+    part(new T.CylinderGeometry(0.09, 0.09, 0.3, 10).rotateX(PI / 2), D, V(0, 1.0, 3.0));                                          // 포구 제퇴기
+    part(new T.CylinderGeometry(0.11, 0.11, 1.2, 10).rotateX(PI / 2), G, V(0, 0.92, 0.2));                                         // 주퇴복좌기
+    part(new T.BoxGeometry(0.4, 0.3, 0.6), G, V(0, 0.8, 0.0));
+    for (const sx of [-1, 1]) {
+      part(new T.CylinderGeometry(0.42, 0.42, 0.18, 16).rotateZ(PI / 2), R0, V(sx * 0.82, 0.42, 0.15));
+      part(new T.CylinderGeometry(0.22, 0.22, 0.2, 10).rotateZ(PI / 2), G, V(sx * 0.82, 0.42, 0.15));
+      part(new T.BoxGeometry(0.12, 0.12, 2.4), G, V(sx * 0.55, 0.32, -1.2), new T.Quaternion().setFromEuler(new T.Euler(-0.18, sx * 0.32, 0)));   // 가랑이 포가
+      part(new T.BoxGeometry(0.3, 0.06, 0.2), D, V(sx * 0.92, 0.08, -2.25));
+    }
+    for (let i = 0; i < 3; i++) part(new T.CylinderGeometry(0.06, 0.06, 0.5, 8).rotateX(PI / 2), 0x8a6a30, V(1.3 + i * 0.13, 0.06, -0.6 + i * 0.05));   // 탄피 상자 옆 포탄
+    part(new T.BoxGeometry(0.5, 0.3, 0.8), 0x4a5030, V(1.35, 0.15, 0.3));
+    return mergeC(P);
+  }
+  const vcMat = std({ vertexColors: true, roughness: 0.9 });
+  const treeGeos = {};
+  for (const kind of ['pine', 'oak', 'fruit']) for (let v = 0; v < 3; v++) treeGeos[kind + '_' + v] = makeTree(env.foliage === 'dry' && kind === 'fruit' ? 'palm' : kind, v);   // 사막 과수원 = 오아시스 야자수
   const gableGeo = (w, h, d) => new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2);
   const fenceGeo = merge(utils, [[new T.BoxGeometry(0.12, 1.25, 0.12), 0, 0.62, -0.5], [new T.BoxGeometry(0.06, 0.1, 1), 0, 0.5, 0], [new T.BoxGeometry(0.06, 0.1, 1), 0, 0.95, 0]]);
   const poleGeo = merge(utils, [[new T.CylinderGeometry(0.1, 0.14, 7.5, 7), 0, 3.75, 0], [new T.BoxGeometry(1.8, 0.1, 0.1), 0, 7.0, 0, 0, PI / 2, 0], [new T.CylinderGeometry(0.05, 0.05, 0.2, 6), 0, 7.15, 0.75], [new T.CylinderGeometry(0.05, 0.05, 0.2, 6), 0, 7.15, -0.75]]);
   const bagGeo = merge(utils, [[new T.IcosahedronGeometry(1, 1), 0, 0.2, -0.45, 0, 0, 0, 0.5, 0.22, 0.42], [new T.IcosahedronGeometry(1, 1), 0, 0.2, 0.45, 0, 0, 0, 0.5, 0.22, 0.42], [new T.IcosahedronGeometry(1, 1), 0, 0.6, 0, 0, 0, 0, 0.5, 0.22, 0.42]]);
   const barrelGeo = merge(utils, [[new T.CylinderGeometry(0.3, 0.3, 0.9, 12), 0, 0.45, 0], [new T.TorusGeometry(0.31, 0.025, 4, 14), 0, 0.2, 0, PI / 2], [new T.TorusGeometry(0.31, 0.025, 4, 14), 0, 0.7, 0, PI / 2]]);
   const inst = {
-    tree_pine: [instOf(pineGeos[0], barkMat, N('tree_pine')), instOf(pineGeos[1], leafMat, N('tree_pine')), instOf(pineGeos[2], leafMat, N('tree_pine'))],
-    tree_oak: [instOf(oakGeos[0], barkMat, N('tree_oak')), instOf(oakGeos[1], leafMat, N('tree_oak'))],
-    bush: [instOf(new T.IcosahedronGeometry(1, 1).scale(1.5, 1.1, 1.5).translate(0, 0.8, 0), leafMat, N('bush'))],
+    ...Object.fromEntries(Object.entries(treeGeos).map(([k, [b, l]]) => ['tree_' + k, [instOf(b, barkMat, N('tree_' + k)), instOf(l, leafMat, N('tree_' + k))]])),
+    ...Object.fromEntries([0, 1].flatMap(sd => [0, 1, 2, 3].map(ps => [`soldier_${sd}_${ps}`, [instOf(soldierGeo(sd, ps), vcMat, N(`soldier_${sd}_${ps}`))]]))),
+    gun: [instOf(atGunGeo(), vcMat, N('gun'))],
+    logs: [instOf(merge(utils, [[0, -0.36, 0.28], [0, 0.36, 0.28], [0, -1.08, 0.28], [0, 1.08, 0.28], [0, 0, 0.88], [0, -0.72, 0.88], [0, 0.72, 0.88], [0, -0.36, 1.48], [0, 0.36, 1.48]].map(([_, x, y], i) => [new T.CylinderGeometry(0.3 + (i % 3) * 0.02, 0.32, 3.6 + (i % 2) * 0.5, 10), x, y * 0.86, (i % 3 - 1) * 0.15, PI / 2, 0, 0])), std({ map: TEX.planks(0.4, 0.4), color: 0xd8b48a }), N('logs'))],
+    bush: [instOf(merge(utils, [[lumpy(1, 1.3, 0.35), 0, 0.75, 0, 0, 0, 0, 1.2, 0.9, 1.1], [lumpy(1, 2.1, 0.35), 0.8, 0.6, 0.3, 0, 1, 0, 0.9, 0.75, 0.9], [lumpy(1, 3.7, 0.35), -0.75, 0.55, -0.25, 0, 2, 0, 0.95, 0.7, 0.85], [lumpy(1, 4.4, 0.35), 0.1, 1.25, -0.2, 0, 0, 0, 0.75, 0.6, 0.75]]), leafMat, N('bush'))],
     rock: [instOf(new T.IcosahedronGeometry(1, 0), std({ color: 0x77736a, flatShading: true }), N('rock'))],
     wall: [instOf(new T.BoxGeometry(0.6, 1.25, 1).translate(0, 0.55, 0), std({ map: TEX.stone(0.5, 0.6), color: 0xffffff }), N('wall'))],
     fence: [instOf(fenceGeo, std({ map: TEX.planks(0.3, 0.3), color: 0xbfb5a0 }), N('fence'))],
@@ -2838,7 +3264,6 @@ function build(THREE, utils, game) {
     barrel: [instOf(barrelGeo, std({ color: 0xffffff, roughness: 0.7, metalness: 0.4 }), N('barrel'))],
     pole: [instOf(poleGeo, std({ map: TEX.planks(0.1, 1), color: 0x9a8a78 }), N('pole'))],
     sandbag: [instOf(bagGeo, std({ color: 0x9a8b62 }), N('sandbag'))],
-    tree_fruit: [instOf(oakGeos[0], barkMat, N('tree_fruit')), instOf(oakGeos[1], leafMat, N('tree_fruit'))],
     grave: [instOf(merge(utils, [[new T.BoxGeometry(0.5, 0.7, 0.1), 0, 0.35, 0], [new T.CylinderGeometry(0.25, 0.25, 0.1, 12), 0, 0.7, 0, PI / 2, 0, 0], [new T.BoxGeometry(0.6, 0.08, 0.9), 0, 0.04, 0.45]]), std({ map: TEX.stone(0.3, 0.3), color: 0xffffff }), N('grave'))],
     hedgehog: [instOf(merge(utils, [[new T.BoxGeometry(0.14, 2.1, 0.14), 0, 0.6, 0, 0.95, 0, 0], [new T.BoxGeometry(0.14, 2.1, 0.14), 0, 0.6, 0, 0, 0, 0.95], [new T.BoxGeometry(0.14, 2.1, 0.14), 0, 0.6, 0, -0.75, 0.8, 0.5]]), std({ color: 0x4a3a30, metalness: 0.6, roughness: 0.7 }), N('hedgehog'))],
     truck: [instOf(merge(utils, [
@@ -2863,9 +3288,14 @@ function build(THREE, utils, game) {
     if (!inst[key]) continue;
     list.forEach((o, i) => {
       setInst(o, false, inst);
-      if (key === 'tree_pine') tint(key, i, 0.27 + R() * 0.05, 0.35, 0.15 + R() * 0.07);
-      else if (key === 'tree_oak') tint(key, i, 0.2 + R() * 0.07, 0.42, 0.2 + R() * 0.08);
-      else if (key === 'tree_fruit') tint(key, i, 0.2 + R() * 0.05, 0.5, 0.32 + R() * 0.08);
+      if (key.startsWith('tree_')) {
+        const birch = key === 'tree_oak_2';
+        inst[key][0].setColorAt(i, birch ? col.setHSL(0.1, 0.06, 0.78 + R() * 0.1) : col.setHSL(0.07 + R() * 0.03, 0.3, 0.17 + R() * 0.06));
+        if (key.startsWith('tree_pine')) tint(key, i, 0.27 + R() * 0.05, 0.35, 0.15 + R() * 0.07);
+        else if (birch) tint(key, i, 0.18 + R() * 0.05, 0.5, 0.3 + R() * 0.08);
+        else if (key.startsWith('tree_oak')) tint(key, i, 0.2 + R() * 0.07, 0.42, 0.2 + R() * 0.08);
+        else tint(key, i, 0.2 + R() * 0.05, 0.5, 0.32 + R() * 0.08);
+      }
       else if (key === 'grave') tint(key, i, 0.1, 0.03, 0.6 + R() * 0.3);
       else if (key === 'bush') tint(key, i, 0.25 + R() * 0.05, 0.4, 0.17 + R() * 0.06);
       else if (key === 'wall') tint(key, i, 0.1, 0.05, 0.75 + R() * 0.25);
@@ -2955,7 +3385,7 @@ function build(THREE, utils, game) {
       const sc = 0.9 + R() * 0.7;
       m.compose(p.set(x, H(x, z) - 0.2, z), q.setFromAxisAngle(up, R() * 6), s.set(sc, sc, sc));
       for (const mm of [trunk, c1, c2]) mm.setMatrixAt(i, m);
-      foliage(col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06)); c1.setColorAt(i, col); c2.setColorAt(i, col);
+      foliage(col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06)); c1.setColorAt(i, col); c2.setColorAt(i, col); trunk.setColorAt(i, col.setHSL(0.07, 0.3, 0.17));
     }
   }
 
@@ -2965,13 +3395,16 @@ function build(THREE, utils, game) {
     plaster: std({ map: TEX.plaster(0.25, 0.25) }), stone: std({ map: TEX.stone(0.35, 0.35) }), planks: std({ map: TEX.planks(0.3, 0.3) }),
     roof: std({ map: TEX.roof(0.3, 0.3) }), slate: std({ map: TEX.slate(0.4, 0.4) }), dark: std({ color: 0x1b1a18 }),
     frame: std({ color: 0xd8d0bc }), shutter: std({ color: 0x41594a }), door: std({ color: 0x4f3523 }), beam: std({ color: 0x2a221c }),
+    roof2: std({ map: TEX.roof(0.3, 0.3), color: 0x9c8a7c }), plaster2: std({ map: TEX.plaster(0.25, 0.25), color: 0xd9c9a4 }), shutter2: std({ color: 0x6b3b2a }), glass: std({ color: 0x24303a, roughness: 0.25, metalness: 0.3 }),
   };
   const gable = (w, h, d) => { const s = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); };
+  const buildings = {};   // 장애물 번호 → 건물 그룹 (피해·붕괴 연출용으로 건물마다 따로 둠)
   function addBuilding(o, parts) {
     const b = new T.Group();
     for (const [geo, mat, x = 0, y = 0, z = 0, ry = 0] of parts) { const mesh = new T.Mesh(geo, mat); mesh.position.set(x, y, z); mesh.rotation.y = ry; b.add(mesh); }
-    b.position.set(o.x, o.y, o.z); b.rotation.y = o.rot; b.updateMatrixWorld(true);
-    for (const c of [...b.children]) { c.applyMatrix4(b.matrix); bg.add(c); }
+    if (root.TankModels && root.TankModels.bake) root.TankModels.bake(b, utils);   // 건물 하나 안에서 재질별 병합
+    b.position.set(o.x, o.y, o.z); b.rotation.y = o.rot;
+    bg.add(b); buildings[o.i] = b;
   }
   // 벽면에 창문·덧문 배치 (face: 0=+z, 1=-z, 2=+x, 3=-x)
   function windows(parts, w, d, y, face, n, shutters = true) {
@@ -2979,24 +3412,66 @@ function build(THREE, utils, game) {
     for (let i = 0; i < n; i++) {
       const u = -along / 2 + along * (i + 0.5) / n, out = (face < 2 ? d : w) / 2 + 0.04;
       const [x, z, ry] = face === 0 ? [u, out, 0] : face === 1 ? [u, -out, PI] : face === 2 ? [out, u, PI / 2] : [-out, u, -PI / 2];
-      parts.push([new T.BoxGeometry(1.1, 1.3, 0.08), M.frame, x, y, z, ry], [new T.BoxGeometry(0.9, 1.1, 0.1), M.dark, x * 1.003, y, z * 1.003, ry]);
+      const nx = Math.sin(ry), nz2 = Math.cos(ry), at = (d, dy = 0) => [x + nx * d, y + dy, z + nz2 * d];
+      parts.push([new T.BoxGeometry(1.1, 1.35, 0.08), M.frame, ...at(0), ry], [new T.BoxGeometry(0.88, 1.12, 0.06), M.glass, ...at(0.03), ry]);
+      parts.push([new T.BoxGeometry(0.07, 1.12, 0.05), M.frame, ...at(0.06), ry], [new T.BoxGeometry(0.88, 0.07, 0.05), M.frame, ...at(0.06, 0.12), ry]);   // 창살
+      parts.push([new T.BoxGeometry(1.3, 0.1, 0.28), M.stone, ...at(0.12, -0.72), ry]);                                                                // 창턱
       if (shutters) for (const sd of [-1, 1]) {
         const ox = Math.cos(ry) * sd * 0.85, oz = -Math.sin(ry) * sd * 0.85;
-        parts.push([new T.BoxGeometry(0.55, 1.25, 0.06), M.shutter, x + ox, y, z + oz, ry]);
+        parts.push([new T.BoxGeometry(0.55, 1.25, 0.06), shutters === 2 ? M.shutter2 : M.shutter, x + ox, y, z + oz, ry + sd * 0.25]);
       }
     }
   }
   for (const o of game.obstacles) {
     const parts = [];
     if (o.kind === 'house') {
-      const wh = o.h * 0.6, rh = o.h - wh;
-      parts.push([new T.BoxGeometry(o.w, wh + 2, o.d), M.plaster, 0, wh / 2 - 1, 0]);
-      parts.push([gable(o.w + 0.8, rh, o.d + 0.8), M.roof, 0, wh, 0]);
-      parts.push([new T.BoxGeometry(0.8, 2.2, 0.8), M.stone, o.w * 0.25, wh + rh * 0.7, -o.d * 0.2]);                 // 굴뚝
-      parts.push([new T.BoxGeometry(1.2, 2.1, 0.1), M.door, 0.8, 1.05, o.d / 2 + 0.05], [new T.BoxGeometry(1.5, 0.15, 0.4), M.stone, 0.8, 0.07, o.d / 2 + 0.25]);
-      windows(parts, o.w, o.d, wh * 0.62, 0, 1); windows(parts, o.w, o.d, wh * 0.62, 1, 2);
-      windows(parts, o.w, o.d, wh * 0.62, 2, Math.max(1, Math.floor(o.d / 3.5))); windows(parts, o.w, o.d, wh * 0.62, 3, Math.max(1, Math.floor(o.d / 3.5)));
-      parts.push([new T.BoxGeometry(o.w + 0.1, 0.5, o.d + 0.1), M.stone, 0, 0.1, 0]);                                     // 기단
+      // 집마다 모양을 다르게: 0 박공 기와집 · 1 목조 골조(하프팀버) · 2 모임지붕 석조 · 3 2층 도시주택(지붕창)
+      const HR = rng(o.i * 31 + 7), style = Math.floor(HR() * 4), wh = o.h * (style === 3 ? 0.68 : 0.6), rh = o.h - wh;
+      const wallM = style === 2 ? M.stone : HR() < 0.5 ? M.plaster : M.plaster2, roofM = [M.roof, M.roof2, M.slate][Math.floor(HR() * 3)], sh = HR() < 0.5 ? 1 : 2;
+      parts.push([new T.BoxGeometry(o.w, wh + 2, o.d), wallM, 0, wh / 2 - 1, 0]);
+      if (style === 2) {
+        parts.push([new T.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(PI / 4).scale(o.w + 1.2, rh * 0.85, o.d + 1.2).translate(0, wh + rh * 0.425, 0), roofM]);
+      } else {
+        const ov = 0.7;   // 처마 돌출
+        parts.push([gable(o.w + ov * 2, rh, o.d + ov * 2), roofM, 0, wh - 0.05, 0]);
+        parts.push([gable(o.w - 0.05, rh - 0.1, o.d + 0.02), wallM, 0, wh - 0.05, 0]);                                  // 박공벽
+        parts.push([new T.BoxGeometry(0.25, 0.25, o.d + ov * 2 + 0.1), M.beam, 0, wh + rh - 0.05, 0]);                    // 용마루
+        for (const sd of [-1, 1]) {   // 박공 끝 장식판
+          const L = Math.hypot(o.w / 2 + ov, rh), a = Math.atan2(rh, o.w / 2 + ov);
+          const g = new T.BoxGeometry(L, 0.28, 0.1).rotateZ(sd * a).translate(sd * -(o.w / 2 + ov) / 2, rh / 2, 0);
+          parts.push([g.clone().translate(0, 0, o.d / 2 + ov + 0.05), M.beam, 0, wh - 0.05, 0], [g.translate(0, 0, -(o.d / 2 + ov + 0.05)), M.beam, 0, wh - 0.05, 0]);
+        }
+        if (style === 3) for (const sd of [-1, 1]) {   // 지붕창
+          const dx = sd * o.w * 0.22, dz = o.d / 2 - 0.2;
+          parts.push([new T.BoxGeometry(1.4, 1.3, 1.6), wallM, dx, wh + rh * 0.35, dz - 0.4], [gable(1.8, 0.8, 1.9), roofM, dx, wh + rh * 0.35 + 0.65, dz - 0.4]);
+          parts.push([new T.BoxGeometry(0.8, 0.8, 0.06), M.glass, dx, wh + rh * 0.35, dz + 0.42], [new T.BoxGeometry(1.0, 1.0, 0.04), M.frame, dx, wh + rh * 0.35, dz + 0.4]);
+        }
+      }
+      if (style === 1) {   // 하프팀버: 검은 들보를 벽에 노출
+        for (const [face, len, dep] of [[0, o.w, o.d], [1, o.w, o.d], [2, o.d, o.w], [3, o.d, o.w]]) {
+          const out = dep / 2 + 0.05, ry = [0, PI, PI / 2, -PI / 2][face], put = (u, y, g) => { const [x, z] = face === 0 ? [u, out] : face === 1 ? [-u, -out] : face === 2 ? [out, -u] : [-out, u]; parts.push([g, M.beam, x, y, z, ry]); };
+          for (const y of [0.35, wh * 0.5, wh - 0.15]) put(0, y, new T.BoxGeometry(len, 0.22, 0.1));
+          const nPost = Math.max(2, Math.round(len / 2.2));
+          for (let i = 0; i <= nPost; i++) put(-len / 2 + len * i / nPost, wh / 2, new T.BoxGeometry(0.22, wh, 0.1));
+          for (let i = 0; i < nPost; i += 2) put(-len / 2 + len * (i + 0.5) / nPost, wh * 0.25 + 0.2, new T.BoxGeometry(0.16, Math.hypot(len / nPost, wh * 0.45), 0.08).rotateZ(Math.atan2(len / nPost, wh * 0.45)));
+        }
+      } else {
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) parts.push([new T.BoxGeometry(0.45, wh, 0.45), M.stone, x * (o.w / 2 - 0.15), wh / 2, z * (o.d / 2 - 0.15)]);   // 모서리 돌
+        parts.push([new T.BoxGeometry(o.w + 0.15, 0.18, o.d + 0.15), M.stone, 0, wh - 0.1, 0]);                                                                // 처마 띠
+      }
+      const cx = (HR() < 0.5 ? 1 : -1) * o.w * 0.28;
+      parts.push([new T.BoxGeometry(0.8, 2.6, 0.8), M.stone, cx, wh + rh * 0.65, -o.d * 0.15], [new T.BoxGeometry(1.0, 0.15, 1.0), M.stone, cx, wh + rh * 0.65 + 1.3, -o.d * 0.15]);   // 굴뚝 + 갓
+      parts.push([new T.CylinderGeometry(0.12, 0.12, 0.4, 6), M.dark, cx + 0.15, wh + rh * 0.65 + 1.55, -o.d * 0.15]);
+      const dx = 0;   // 문은 가운데, 정면 창은 양옆
+      parts.push([new T.BoxGeometry(1.4, 2.35, 0.1), M.frame, dx, 1.17, o.d / 2 + 0.03], [new T.BoxGeometry(1.15, 2.15, 0.12), M.door, dx, 1.08, o.d / 2 + 0.06], [new T.BoxGeometry(1.7, 0.18, 0.6), M.stone, dx, 0.09, o.d / 2 + 0.3]);
+      if (HR() < 0.5) parts.push([new T.BoxGeometry(2.0, 0.1, 1.1).rotateX(0.35), roofM, dx, 2.65, o.d / 2 + 0.5], [new T.BoxGeometry(0.1, 0.5, 0.1).rotateX(-0.8), M.beam, dx - 0.8, 2.35, o.d / 2 + 0.3], [new T.BoxGeometry(0.1, 0.5, 0.1).rotateX(-0.8), M.beam, dx + 0.8, 2.35, o.d / 2 + 0.3]);   // 현관 차양
+      const nf = style === 3 ? 2 : 1;
+      for (let f = 0; f < nf; f++) {
+        const y = nf === 2 ? (f ? wh * 0.75 : wh * 0.3) : wh * 0.6;
+        windows(parts, o.w, o.d, y, 0, f ? 3 : 2, sh); windows(parts, o.w, o.d, y, 1, 2 + f, sh);
+        windows(parts, o.w, o.d, y, 2, Math.max(1, Math.floor(o.d / 3.5)), sh); windows(parts, o.w, o.d, y, 3, Math.max(1, Math.floor(o.d / 3.5)), sh);
+      }
+      parts.push([new T.BoxGeometry(o.w + 0.15, 0.55, o.d + 0.15), M.stone, 0, 0.1, 0]);                                     // 기단
     } else if (o.kind === 'barn') {
       const wh = o.h * 0.55, rh = o.h - wh;
       parts.push([new T.BoxGeometry(o.w, wh + 2, o.d), M.planks, 0, wh / 2 - 1, 0], [gable(o.w + 1, rh, o.d + 1), M.slate, 0, wh, 0]);
@@ -3026,7 +3501,6 @@ function build(THREE, utils, game) {
     }
     if (parts.length) addBuilding(o, parts);
   }
-  if (root.TankModels && root.TankModels.bake) root.TankModels.bake(bg, utils);
   bg.traverse(o => { if (o.isMesh) shadowy(o); });
   group.add(bg);
 
@@ -3043,7 +3517,21 @@ function build(THREE, utils, game) {
     wrecks.push({ x: o.x, y: o.y + 2, z: o.z });
   }
 
-  return { group, inst, wrecks, roadSegs, craters, fieldAt };
+  // 무너진 건물 잔해 더미 (붕괴 때 만듦)
+  function rubble(o) {
+    const parts = [], RR = rng(o.i * 977 + 3), mat = o.kind === 'house' ? M.plaster : o.kind === 'barn' ? M.planks : M.stone;
+    for (let i = 0; i < 22; i++) { const sz = 0.6 + RR() * 1.6; parts.push([new T.IcosahedronGeometry(sz, 0), i % 3 ? M.stone : mat, (RR() - 0.5) * o.w * 0.9, sz * 0.3, (RR() - 0.5) * o.d * 0.9, RR() * 3]); }
+    for (let i = 0; i < 6; i++) parts.push([new T.BoxGeometry(0.25, 0.25, 3 + RR() * 4).rotateX((RR() - 0.5) * 0.8), M.beam, (RR() - 0.5) * o.w * 0.7, 0.9 + RR(), (RR() - 0.5) * o.d * 0.7, RR() * 3]);
+    for (let i = 0; i < 3; i++) { const hgt = 1 + RR() * 2.5; parts.push([new T.BoxGeometry(o.w * (0.2 + RR() * 0.2), hgt, 0.5), mat, (RR() - 0.5) * o.w * 0.6, hgt / 2 - 0.3, (RR() > 0.5 ? 1 : -1) * o.d * 0.45, 0]); }   // 남은 벽 조각
+    const g = new T.Group();
+    for (const [geo, m, x, y, z, ry] of parts) { const mesh = new T.Mesh(geo, m); mesh.position.set(x, y, z); mesh.rotation.y = ry; g.add(mesh); }
+    if (root.TankModels && root.TankModels.bake) root.TankModels.bake(g, utils);
+    g.traverse(c => { if (c.isMesh) shadowy(c); });
+    g.position.set(o.x, o.y, o.z); g.rotation.y = o.rot;
+    group.add(g); return g;
+  }
+
+  return { group, inst, wrecks, roadSegs, craters, fieldAt, buildings, rubble };
 }
 
 // 장애물 하나의 인스턴스 행렬 (서 있음 / 쓰러짐)
@@ -3062,7 +3550,7 @@ function setInst(o, fallen, inst) {
   let y = o.y - (k === 'tree' ? 0.2 : 0);
   if (fallen) {
     const tip = new T.Vector3(Math.cos(o.fallDir), 0, -Math.sin(o.fallDir));
-    if (k === 'tree' || k === 'pole' || k === 'fence' || k === 'sign') q.premultiply(t.setFromAxisAngle(tip, k === 'fence' ? 1.5 : 1.45));
+    if (k === 'tree' || k === 'pole' || k === 'fence' || k === 'sign' || k === 'soldier') q.premultiply(t.setFromAxisAngle(tip, k === 'fence' ? 1.5 : 1.45));
     else if (k === 'wall') { s.y *= 0.3; s.x *= 1.8; y -= 0.1; }
     else if (k === 'bush') s.y *= 0.25;
     else if (k === 'hay' || k === 'sandbag') s.y *= 0.45;
@@ -3090,7 +3578,7 @@ function tex(w, h, draw, rx = 1, ry = 1) {
   return t;
 }
 
-function build(THREE, utils) {
+function build(THREE, utils, opts = {}) {
   T = THREE;
   const R = rng(1944);
   const g = new T.Group();
@@ -3116,10 +3604,11 @@ function build(THREE, utils) {
   const red = std({ color: 0x7a2a22, metalness: 0.3, roughness: 0.6 });
 
   // ── 바닥·벽·지붕 (폭 40 × 깊이 56, 높이 14) ──
-  const W = 40, D = 56, Hh = 14;
+  const W = opts.W || 40, D = opts.D || 56, Hh = opts.H || 14, big = W > 40;   // big: 멀티 대기실용 큰 격납고
   add(new T.PlaneGeometry(W, D).rotateX(-PI / 2), concrete, 0, 0, 0, 0, false);
   // 바닥 노란 주차선
-  for (const [x, z, w, d] of [[-5.5, 0, 0.25, 12], [5.5, 0, 0.25, 12], [0, -6, 11.25, 0.25], [0, 6, 11.25, 0.25]]) add(new T.PlaneGeometry(w, d).rotateX(-PI / 2), yellow, x, 0.01, z, 0, false);
+  const bays = big ? [-24, -12, 0, 12, 24].flatMap(z => [[-10, z], [10, z]]) : [[0, 0]];   // 주차칸 (큰 격납고: 양쪽 5칸씩)
+  for (const [bx, bz] of bays) for (const [x, z, w, d] of (big ? [[-5.5, 0, 0.25, 10], [5.5, 0, 0.25, 10], [0, -5, 11.25, 0.25], [0, 5, 11.25, 0.25]] : [[-5.5, 0, 0.25, 12], [5.5, 0, 0.25, 12], [0, -6, 11.25, 0.25], [0, 6, 11.25, 0.25]])) add(new T.PlaneGeometry(w, d).rotateX(-PI / 2), yellow, bx + x, 0.01, bz + z, 0, false);
   for (let i = 0; i < 8; i++) add(new T.PlaneGeometry(1.2, 0.25).rotateX(-PI / 2).rotateY(PI / 4), yellow, -18 + i * 1.6, 0.01, -26, 0, false);
   for (const sx of [-1, 1]) add(new T.BoxGeometry(0.2, Hh, D), corrugated, sx * W / 2, Hh / 2, 0, 0, false);   // 옆벽
   // 뒷벽: 가운데에 크게 열린 문 (밖은 햇빛)
@@ -3132,10 +3621,10 @@ function build(THREE, utils) {
   add(new T.PlaneGeometry(80, 40).rotateX(-PI / 2), std({ color: 0x5d6b3a, roughness: 1 }), 0, -0.02, -D / 2 - 20, 0, false);
   add(new T.BoxGeometry(W, 0.2, D), corrugated, 0, Hh, 0, 0, false);                                            // 지붕
   // 철골 트러스
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < Math.round(D / 9.5); i++) {
     const z = -D / 2 + 5 + i * 9.5;
     add(new T.BoxGeometry(W, 0.35, 0.3), steel, 0, Hh - 2.2, z);
-    for (let k = 0; k < 8; k++) { const x = -W / 2 + 2.5 + k * 5; const b = add(new T.BoxGeometry(0.12, 2.6, 0.12), steel, x, Hh - 1.1, z); b.rotation.z = k % 2 ? 0.6 : -0.6; }
+    for (let k = 0; k < Math.round(W / 5); k++) { const x = -W / 2 + 2.5 + k * 5; const b = add(new T.BoxGeometry(0.12, 2.6, 0.12), steel, x, Hh - 1.1, z); b.rotation.z = k % 2 ? 0.6 : -0.6; }
     for (const sx of [-1, 1]) add(new T.BoxGeometry(0.4, Hh, 0.4), steel, sx * (W / 2 - 0.3), Hh / 2, z);       // 기둥
   }
   // 체인 호이스트 (트러스에 매달린 사슬과 고리)
@@ -3145,7 +3634,7 @@ function build(THREE, utils) {
   // ── 조명: 매달린 갓 전등 + 스포트라이트 ──
   const bulb = new T.MeshBasicMaterial({ color: 0xffe6b0 });
   const lights = [];
-  for (const [x, z, cast] of [[0, 1, true], [-9, -10, false], [9, 12, false], [9, -10, false]]) {
+  for (const [x, z, cast] of big ? [[-10, -12, true], [10, 12, true], [-10, 12, false], [10, -12, false], [-10, 0, false], [10, 0, false], [0, -24, false], [0, 24, false]] : [[0, 1, true], [-9, -10, false], [9, 12, false], [9, -10, false]]) {
     add(new T.CylinderGeometry(0.02, 0.02, 3), steel, x, Hh - 1.5, z);
     add(new T.ConeGeometry(0.7, 0.5, 18, 1, true), std({ color: 0x2f3a2f, side: T.DoubleSide, metalness: 0.5 }), x, Hh - 3.2, z);
     add(new T.SphereGeometry(0.16, 10, 8), bulb, x, Hh - 3.4, z, 0, false);
@@ -3163,7 +3652,8 @@ function build(THREE, utils) {
   door.position.set(0, 4.5, -D / 2 + 3); g.add(door);
   g.add(new T.HemisphereLight(0x9aa6b4, 0x2a2620, 0.55));
 
-  // ── 소품 ──
+  // ── 소품 ── (큰 격납고에서는 벽 쪽으로 펼침)
+  const propStart = g.children.length;
   const crate = new T.BoxGeometry(1.2, 1.2, 1.2);
   for (const [x, y, z, r] of [[-15, 0.6, -14, 0.2], [-13.7, 0.6, -14.3, -0.1], [-14.4, 1.8, -14.1, 0.4], [-15.2, 0.6, -12.6, 0.05], [15, 0.6, 16, 0.3], [13.8, 0.6, 16.2, 0], [14.5, 1.8, 16.1, -0.2]]) add(crate, wood, x, y, z, r);
   const drum = new T.CylinderGeometry(0.3, 0.3, 0.9, 16);
@@ -3190,9 +3680,10 @@ function build(THREE, utils) {
   add(new T.PlaneGeometry(6, 3), std({ map: banner('3RD ARMORED', 'MAINTENANCE BAY 7', '#4b4a2c') }), -W / 2 + 0.15, 7, -8, PI / 2, false);
   add(new T.PlaneGeometry(6, 3), std({ map: banner('NO SMOKING', 'FUEL STORAGE', '#6a2a20') }), W / 2 - 0.15, 6, -14, -PI / 2, false);
 
+  if (big) for (let i = propStart; i < g.children.length; i++) { const o = g.children[i]; o.position.x *= W / 40; o.position.z *= D / 56; }
   // ── 떠다니는 먼지 ──
   const dustGeo = new T.BufferGeometry(), N = 500, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = (R() - 0.5) * 30; pos[i * 3 + 1] = R() * 10; pos[i * 3 + 2] = (R() - 0.5) * 40; }
+  for (let i = 0; i < N; i++) { pos[i * 3] = (R() - 0.5) * W * 0.75; pos[i * 3 + 1] = R() * 10; pos[i * 3 + 2] = (R() - 0.5) * 40; }
   dustGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
   const dust = new T.Points(dustGeo, new T.PointsMaterial({ color: 0xffe2b0, size: 0.05, transparent: true, opacity: 0.6, depthWrite: false }));
   g.add(dust);
@@ -3203,7 +3694,7 @@ function build(THREE, utils) {
       const p = dustGeo.attributes.position;
       for (let i = 0; i < N; i++) { let y = p.getY(i) + dt * 0.05 * (1 + (i % 3)); if (y > 10) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(time * 0.3 + i) * dt * 0.03); }
       p.needsUpdate = true;
-      lights[1].intensity = 380 * (0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 3.1)); // 오래된 전등 깜빡임
+      lights[3].intensity = 380 * (0.92 + 0.08 * Math.sin(time * 13) * Math.sin(time * 3.1)); // 오래된 전등 깜빡임
     },
   };
 }
@@ -3225,6 +3716,7 @@ window.SOUND_FILES = {"ambience":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMTAyAA
 'use strict';
 const SPEED_OF_SOUND = 343;
 let ctx = null, mufOn = false, pausedA = false, voices = 0, lastResume = 0, engT = 0, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
+const recent = new Map();
 const BUF = {};   // 미리 만든 소리 (이름 → AudioBuffer 여러 개)
 let lis = { x: 0, y: 0, z: 0 };
 
@@ -3417,8 +3909,8 @@ function init() {
   if (ctx) return true;
   const C = root.AudioContext || root.webkitAudioContext;
   if (!C) return false;
-  ctx = new C();
-  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.12;   // 짧은 release: 큰 소리 뒤 다른 소리가 오래 눌려 '끊기는' 느낌 방지
+  try { ctx = new C({ latencyHint: 'playback' }); } catch { ctx = new C(); }   // 큰 버퍼: 그래픽이 무거울 때 오디오 스레드가 굶어 '뚝뚝 끊기는' 현상 방지
+  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.25;   // 부드러운 압축: 큰 소리 뒤 다른 소리가 '뚝' 눌려 사라지는 펌핑 방지
   master = ctx.createGain(); master.gain.value = muted ? 0 : vol;
   muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
@@ -3440,7 +3932,9 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   const list = BUF[name]; if (!list || !list.length) return;
   const d = pos ? Math.hypot(pos.x - lis.x, pos.y - lis.y, pos.z - lis.z) : 0;
   if (d > max) return;
-  if (voices > 40 && gain < 1) return;   // 동시에 너무 많으면 작은 소리부터 버림 (오디오 끊김 방지)
+  if (voices > 48 && gain < 1) return;   // 동시에 너무 많으면 작은 소리부터 버림 (오디오 끊김 방지)
+  const key = name + Math.round((pos ? pos.x : 0) / 6) + ':' + Math.round((pos ? pos.z : 0) / 6), T0 = now();   // 같은 자리 같은 소리가 한순간에 겹치면 하나만 (볼륨 폭주·끊김 방지)
+  if (recent.get(key) > T0 - 0.03) return; recent.set(key, T0); if (recent.size > 200) recent.clear();
   const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
   src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
   // 거리 감쇠: ref 안은 그대로, 밖은 완만하게, 최저 크기(floor) 보장 → 멀리서 터져도 들림
@@ -3457,7 +3951,7 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   out.connect(master);
   const send = ctx.createGain(); send.gain.value = Math.min(1, 0.12 + d / 500) * wet; out.connect(send); send.connect(revIn);
   src.start(now() + 0.005 + (noDelay ? 0 : Math.min(0.6, d / SPEED_OF_SOUND * 0.5)));   // 음속 지연 (길면 고장처럼 느껴져 줄임)
-  voices++; src.onended = () => { voices--; src.disconnect(); };
+  voices++; src.onended = () => { voices--; for (const n of [src, g, lp, out, send]) n.disconnect(); };   // 노드를 모두 떼어 오디오 스레드 부하가 쌓이지 않게
   return { src, g };
 }
 
@@ -3539,6 +4033,8 @@ function startWind() {
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.6;
   n.connect(f); f.connect(g); n.start(); wind = g;
 }
+
+document.addEventListener('visibilitychange', () => { if (ctx && !pausedA && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume().catch(() => {}); });   // 탭 복귀 즉시 재개
 
 root.GameAudio = {
   // 첫 클릭 때 호출 (브라우저는 사용자 동작 뒤에만 소리를 허용)
@@ -3699,9 +4195,9 @@ function buildScene(game) {
 }
 
 // ── 탱크 모델 (client/models.js) ──
-const buildModel = (type, mg) => TankModels.build(THREE, UTILS, type, Sim.TANKS[type], { mg });
+const buildModel = (type, mg, skin) => TankModels.build(THREE, UTILS, type, Sim.TANKS[type], { mg, skin });
 function makeTankMesh(t) {
-  const model = buildModel(t.type, t.mg.type);
+  const model = buildModel(t.type, t.mg.type, t.skin);
   scene.add(model.root);
   const marker = document.createElement('div');
   marker.className = 'tm';
@@ -3846,6 +4342,50 @@ function popWheel(m, side, power) {
 // 충격파: 바닥에 퍼지는 밝은 고리
 const rings = [];
 const ringGeo = new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2);
+// ── 건물 피해·붕괴 ──
+const holeMat = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+  g.translate(32, 32); g.fillStyle = 'rgba(30,26,22,.55)'; g.beginPath();
+  for (let a = 0; a < 6.3; a += 0.35) { const r = 26 + Math.random() * 6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();   // 그을음
+  g.fillStyle = '#0b0a09'; g.beginPath();
+  for (let a = 0; a < 6.3; a += 0.45) { const r = 11 + Math.random() * 9; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();     // 뚫린 구멍
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+})();
+const holeGeo = new THREE.PlaneGeometry(1, 1);
+const collapsing = [];
+function buildingHit(e) {
+  const b = world && world.buildings[e.i]; if (!b || b.userData.down) return;
+  const pos = v3(e.pos);
+  if (!b.userData.own) { b.traverse(c => { if (c.isMesh) c.material = c.material.clone(); }); b.userData.own = true; }   // 이 건물만 어둡게
+  b.traverse(c => { if (c.isMesh) c.material.color.setScalar(1 - (1 - e.hp) * 0.5); });
+  const d = new THREE.Mesh(holeGeo, holeMat), sz = 1.2 + Math.random() * 0.9;
+  b.add(d); d.position.copy(b.worldToLocal(pos.clone())); d.scale.set(sz, sz, 1);
+  d.lookAt(pos.clone().addScaledVector(v3(e.dir || { x: 0, y: 0, z: 1 }), -1));   // 쏜 쪽을 향함
+  spawnDebris(pos, 6, 7); FX.dust(pos, 6, 1.6);
+  if (e.hp < 0.5 && Math.random() < 0.5) emit(pos, { color: 0x3a3632, size: 2, grow: 6, life: 3, opacity: 0.4, vel: new THREE.Vector3(0, 2, 0) });   // 연기
+}
+function buildingCollapse(i) {
+  const o = game.obstacles[i];
+  if (!o.collapsed) Sim.collapseBuilding(o);
+  const b = world && world.buildings[i]; if (!b || b.userData.down) return;
+  b.userData.down = true;
+  const r = world.rubble(o); r.scale.y = 0.05;
+  collapsing.push({ b, r, t: 0, y0: b.position.y, tx: (Math.random() - 0.5) * 0.25, tz: (Math.random() - 0.5) * 0.25 });
+  const c = new THREE.Vector3(o.x, o.y + 2, o.z);
+  GameAudio.play('explosion', c, 1.3); GameAudio.play('crash', c);
+  for (let k = 0; k < 8; k++) FX.dust(c.clone().add(new THREE.Vector3((Math.random() - 0.5) * o.w, Math.random() * 3, (Math.random() - 0.5) * o.d)), 8, 4);
+  spawnDebris(c, 20, 10); shockwave(new THREE.Vector3(o.x, o.y + 0.2, o.z), 14);
+}
+function updateCollapse(dt) {
+  for (let i = collapsing.length - 1; i >= 0; i--) {
+    const c = collapsing[i]; c.t += dt; const k = Math.min(1, c.t / 1.8), e = k * k;
+    c.b.position.y = c.y0 - e * 9; c.b.rotation.x = c.tx * e; c.b.rotation.z = c.tz * e;   // 기울며 주저앉음
+    c.r.scale.y = Math.min(1, 0.05 + k * 1.2);
+    if (k >= 1) { c.b.visible = false; collapsing.splice(i, 1); }
+  }
+}
+
 function shockwave(pos, size) {
   const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
   m.position.copy(pos); scene.add(m); rings.push({ m, t: 0, size });
@@ -3983,6 +4523,10 @@ const saveProg = () => { try { localStorage.setItem(PROG_KEY, JSON.stringify(pro
 const upgOf = type => { const u = (prog.upg[type] ||= {}); for (const k of Object.keys(Sim.UPGRADES)) if (!Number.isInteger(u[k])) u[k] = 0; return u; };
 const mgOf = type => { const m = prog.mg && prog.mg[type]; return Sim.MGUNS[m] && mgOwned(m, type) ? m : Sim.MG_DEFAULT[Sim.TANKS[type].nation]; };
 const mgOwned = (m, type) => m === Sim.MG_DEFAULT[Sim.TANKS[type].nation] || (prog.mgOwned || []).includes(m);
+const skinIdOf = type => { const k = prog.skin && prog.skin[type]; return k && skinOwned(type, k) ? k : 'std'; };
+const skinOwned = (type, id) => id === 'std' || ((prog.skinsOwned || {})[type] || []).includes(id);
+const mgUpOf = mg => Sim.cleanMgUp((prog.mgUp || {})[mg]);
+const profile = () => ({ name: $('mpName').value, tank: settings.tank, upg: upgOf(settings.tank), shells: loadoutOf(), mg: mgOf(settings.tank), mgUp: mgUpOf(mgOf(settings.tank)), skin: skinIdOf(settings.tank) });
 const loadoutOf = () => (Sim.cleanLoadout(prog.shells) || (prog.shells = ['AP', 'APCR']));
 const upgTotal = type => Object.values(upgOf(type)).reduce((a, b) => a + b, 0);
 
@@ -4011,13 +4555,14 @@ function startGame() {
   const types = Object.keys(Sim.TANKS);
   const pick = () => types[Math.floor(Math.random() * types.length)];
   const comp = [settings.tank, pick(), pick(), pick(), pick()]; // 양 팀 같은 구성
-  const slots = comp.map((tank, i) => ({ name: i === 0 ? '나' : `알파 ${i + 1}`, team: 'A', tank, ai: i !== 0, difficulty: settings.diff, upg: i === 0 ? upgOf(tank) : null, shells: i === 0 ? loadoutOf() : null, mg: i === 0 ? mgOf(tank) : null }));
+  const slots = comp.map((tank, i) => ({ name: i === 0 ? '나' : `알파 ${i + 1}`, team: 'A', tank, ai: i !== 0, difficulty: settings.diff, upg: i === 0 ? upgOf(tank) : null, shells: i === 0 ? loadoutOf() : null, mg: i === 0 ? mgOf(tank) : null, mgUp: i === 0 ? mgUpOf(mgOf(tank)) : null, skin: i === 0 ? skinIdOf(tank) : null }));
   [...comp].sort(() => Math.random() - 0.5).forEach((tank, i) => slots.push({ name: `브라보 ${i + 1}`, team: 'B', tank, ai: true, difficulty: settings.diff }));
   net.active = false;
   setupGame(Sim.createGame({ map: MAPS[settings.map], slots, seed: Math.floor(Math.random() * 1e6) }), 0);
 }
 
 function setupGame(g, myId) {
+  collapsing.length = 0;
   game = g;
   me = game.tanks[myId];
 
@@ -4048,7 +4593,7 @@ function setupGame(g, myId) {
 }
 
 function toMenu(leave = true) {
-  if (net.active && leave && net.ws) net.ws.close();
+  if (net.active && leave) netSend({ t: 'leave' });
   net.active = false;
   game = null; me = null;
   for (const m of meshes) { scene.remove(m.root); disposeGroup(m.root); m.marker.remove(); }
@@ -4169,6 +4714,7 @@ function updateCamera(dt) {
 
 // ── 탱크·포탄 표시 ──
 const basis = new THREE.Matrix4();
+const _wp = new THREE.Vector3();
 function updateTanks(dt) {
   for (const t of game.tanks) {
     const m = meshes[t.id], F = Sim.frame(t);
@@ -4180,7 +4726,18 @@ function updateTanks(dt) {
     if (m.boom) applyBoom(m, t, dt);
     m.recoil = Math.max(0, m.recoil - dt * 2.5);
     m.barrel.position.z = -0.5 * m.recoil * m.recoil;
-    if (t.alive && dt > 0) { const w = wrap(t.yaw - m.lastYaw) / dt, half = t.d.hull[0] / 2; m.animate(dt, t.v - w * half, t.v + w * half); } // 바퀴·궤도 회전
+    // 주행 진동: 엔진 떨림 + 속도에 비례한 노면 덜컹임 + 충돌 직후 흔들림
+    if (t.alive && !m.boom) {
+      const sp = Math.abs(t.v), tm = performance.now() / 1000 + t.id * 1.7, amp = 0.003 + Math.min(0.018, sp * 0.0015) + (m.bump || 0) * 0.05;
+      m.root.position.y += Math.sin(tm * 31) * amp * 0.4 + Math.sin(tm * 11.3) * Math.sin(tm * 4.1) * amp;
+      m.root.rotateX(Math.sin(tm * 8.7) * amp * 0.25); m.root.rotateZ(Math.sin(tm * 6.9 + 1) * amp * 0.35);
+      m.bump = Math.max(0, (m.bump || 0) - dt * 2.5);
+    }
+    if (t.alive && dt > 0) {   // 바퀴·궤도 회전 + 바퀴별 서스펜션(가까운 전차만)
+      const w = wrap(t.yaw - m.lastYaw) / dt, half = t.d.hull[0] / 2, near = camera.position.distanceToSquared(m.root.position) < 90 * 90;
+      if (near) m.root.updateMatrixWorld();
+      m.animate(dt, t.v - w * half, t.v + w * half, near ? (lx, lz) => { const p = m.root.localToWorld(_wp.set(lx, 0, lz)); return game.height(p.x, p.z) - p.y; } : null);
+    }
     m.lastYaw = t.yaw;
     // 화재·잔해 연기
     m.smokeT -= dt;
@@ -4372,6 +4929,14 @@ function handleEvents() {
       const o = game.obstacles[e.i];
       o.fallen = true; o.fallDir = e.dir;
       WorldBuilder.setInst(o, true, world.inst);
+    } else if (e.type === 'bump') {   // 전차끼리 충돌: 쇳소리 + 불꽃 + (내 전차면) 화면 흔들림
+      GameAudio.play('hit', e.pos, 'blocked'); FX.sparks(v3(e.pos), Math.min(20, 4 + e.s * 3));
+      if (e.a === me.id || e.b === me.id) shake = Math.max(shake, Math.min(0.9, 0.2 + e.s * 0.1));
+      for (const id of [e.a, e.b]) if (meshes[id]) meshes[id].bump = Math.min(1, e.s / 6);
+    } else if (e.type === 'bdmg') {
+      buildingHit(e);
+    } else if (e.type === 'collapse') {
+      buildingCollapse(e.i);
     } else if (e.type === 'start') {
       centerMsg('전투 개시!', '', 1.5);
     } else if (e.type === 'left') {
@@ -4411,14 +4976,14 @@ function updateHUD(dt, focus) {
     if (gunner) place($('aimMark'), aimTarget);
   } else { $('gunMark').style.display = 'none'; $('aimMark').classList.add('hidden'); }
 
-  // 이름표: 아군 전부, 적은 발견된 경우만
+  // 이름표: 아군·적 모두 항상 표시 (발견 안 된 적은 흐리게)
   for (const t of game.tanks) {
     const m = meshes[t.id];
-    const show = t !== me && t.alive && (t.team === me.team || game.visible[me.team].has(t.id));
+    const show = t !== me && t.alive;
     if (!show) { m.marker.style.display = 'none'; continue; }
     const dist = Math.hypot(t.x - camera.position.x, t.z - camera.position.z);
-    m.marker.className = 'tm ' + (t.team === me.team ? 'ally' : 'enemy');
-    m.marker.innerHTML = `${esc(t.name)} · ${t.d.name}${t.team !== me.team ? ` · ${Math.round(dist)}m` : ''}<i></i>`;
+    m.marker.className = 'tm ' + (t.team === me.team ? 'ally' : 'enemy' + (game.visible[me.team].has(t.id) ? '' : ' hidden-e'));
+    m.marker.innerHTML = (dist > 260 ? (t.team !== me.team ? `${Math.round(dist)}m` : '') : `${esc(t.name)} · ${t.d.name}${t.team !== me.team ? ` · ${Math.round(dist)}m` : ''}`) + '<i></i>';   // 멀면 거리만
     place(m.marker, new THREE.Vector3(t.x, t.y + 4.5, t.z));
   }
 
@@ -4457,10 +5022,11 @@ const mmX = x => (400 - x) / 800 * mm.width, mmY = z => (400 - z) / 800 * mm.hei
 function drawMinimapBase(game) {
   mmBase = document.createElement('canvas'); mmBase.width = mm.width; mmBase.height = mm.height;
   const g = mmBase.getContext('2d'), img = g.createImageData(mm.width, mm.height);
+  const base = new THREE.Color(game.map.env.grass).lerp(new THREE.Color(0x555a40), 0.35);   // 맵 땅 색 기반 + 높이 음영
   for (let py = 0; py < mm.height; py++) for (let px = 0; px < mm.width; px++) {
     const x = 400 - px / mm.width * 800, z = 400 - py / mm.height * 800, h = game.height(x, z);
-    const k = (py * mm.width + px) * 4, v = clamp(70 + h * 4, 30, 160);
-    img.data[k] = v * 0.75; img.data[k + 1] = v * 0.85; img.data[k + 2] = v * 0.55; img.data[k + 3] = 255;
+    const k = (py * mm.width + px) * 4, v = clamp(0.62 + h * 0.022, 0.3, 1.15) * 255;
+    img.data[k] = base.r * v; img.data[k + 1] = base.g * v; img.data[k + 2] = base.b * v; img.data[k + 3] = 255;
   }
   g.putImageData(img, 0, 0);
   const FC = { wheat: 'rgba(170,145,80,.85)', plowed: 'rgba(90,70,50,.85)', meadow: 'rgba(110,125,62,.7)' };
@@ -4471,6 +5037,7 @@ function drawMinimapBase(game) {
   for (const rd of game.map.roads || []) { g.lineWidth = Math.max(1.5, rd.w / 800 * mm.width * 1.4); g.beginPath(); rd.pts.forEach(([x, z], i) => i ? g.lineTo(mmX(x), mmY(z)) : g.moveTo(mmX(x), mmY(z))); g.stroke(); }
   for (const o of game.obstacles) {
     if (['wall', 'fence', 'pole', 'hay', 'crate', 'barrel', 'sandbag'].includes(o.kind)) { if (o.kind === 'wall' || o.kind === 'fence') { g.fillStyle = o.kind === 'wall' ? '#9a968c' : '#7a6248'; g.fillRect(mmX(o.x) - 0.6, mmY(o.z) - 0.6, 1.3, 1.3); } continue; }
+    if (o.kind === 'water') { g.fillStyle = '#5b7a8c'; g.beginPath(); g.arc(mmX(o.x), mmY(o.z), o.r / 800 * mm.width * 1.1, 0, 7); g.fill(); continue; }
     if (o.kind === 'wreck') { g.fillStyle = '#222'; g.fillRect(mmX(o.x) - 2, mmY(o.z) - 2, 4, 4); continue; }
     if (o.kind === 'tree') { g.fillStyle = 'rgba(20,45,20,.7)'; g.fillRect(mmX(o.x) - 1, mmY(o.z) - 1, 2.5, 2.5); }
     else if (o.kind === 'bush') { g.fillStyle = 'rgba(40,70,30,.8)'; g.fillRect(mmX(o.x) - 0.5, mmY(o.z) - 0.5, 1.5, 1.5); }
@@ -4483,13 +5050,13 @@ function drawMinimap(focus) {
   mctx.drawImage(mmBase, 0, 0);
   for (const t of game.tanks) {
     const enemy = t.team !== me.team;
-    if (enemy && t.alive && !game.visible[me.team].has(t.id)) continue;
     const x = mmX(t.x), y = mmY(t.z);
+    mctx.globalAlpha = enemy && t.alive && !game.visible[me.team].has(t.id) ? 0.55 : 1;   // 발견 안 된 적은 흐리게
     if (!t.alive) { mctx.strokeStyle = '#777'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(x - 4, y - 4); mctx.lineTo(x + 4, y + 4); mctx.moveTo(x + 4, y - 4); mctx.lineTo(x - 4, y + 4); mctx.stroke(); continue; }
     mctx.save(); mctx.translate(x, y); mctx.rotate(Math.atan2(-Math.cos(t.yaw), -Math.sin(t.yaw)));
     mctx.fillStyle = t === me ? '#ffd24a' : enemy ? '#ff4a3a' : '#5fa8ff';
     mctx.beginPath(); mctx.moveTo(8, 0); mctx.lineTo(-5, 5); mctx.lineTo(-5, -5); mctx.closePath(); mctx.fill();
-    mctx.restore();
+    mctx.restore(); mctx.globalAlpha = 1;
   }
   if (focus) { // 시선 방향
     mctx.strokeStyle = 'rgba(255,255,255,.5)'; mctx.lineWidth = 1.5;
@@ -4524,52 +5091,79 @@ function showResult() {
   started = false;
   if (document.pointerLockElement) document.exitPointerLock();
 }
-$('againBtn').addEventListener('click', () => { if (net.ws) toMenu(false); else startGame(); }); // 멀티: 대기실로
+$('againBtn').addEventListener('click', () => { if (net.active || net.room) toMenu(false); else startGame(); }); // 멀티: 대기실로
 $('menuBtn').addEventListener('click', () => toMenu());
 $('resumeBtn').addEventListener('click', () => setPause(false));
 
 // ── 멀티플레이 (서버: server.js) ──
+// 접속하면 방 목록을 실시간으로 받음 → 방 만들기/참여 → 모두 '출격 준비'면 시작.
 // 내 탱크: 입력 즉시 예측 → 서버 확인(ack) 이후 입력만 다시 적용(재조정). 다른 탱크: 100ms 늦게 보간. 판정은 전부 서버.
-const net = { ws: null, pid: null, host: null, active: false, seq: 0, pending: [], outbox: [], snaps: [], lastSend: 0, offset: new THREE.Vector3() };
+const net = { ws: null, pid: null, host: null, active: false, seq: 0, pending: [], outbox: [], snaps: [], lastSend: 0, offset: new THREE.Vector3(), room: null, rooms: [], auto: false, retry: 0 };
 const netSend = o => { if (net.ws && net.ws.readyState === 1) net.ws.send(JSON.stringify(o)); };
 const mpMsg = t => { $('mpMsg').textContent = t; };
-if (location.protocol.startsWith('http')) $('mpAddr').value = location.host;
+const mpStatus = t => { $('mpStatus').textContent = t; };
 try { $('mpName').value = localStorage.getItem('tb_name') || ''; } catch {}
+$('mpName').addEventListener('change', () => { try { localStorage.setItem('tb_name', $('mpName').value); } catch {} netSend({ t: 'tank', ...profile() }); });
 
-function netConnect() {
+function netConnect(addr) {
   if (net.ws) return;
-  const addr = $('mpAddr').value.trim().replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
+  addr = (addr || $('mpAddr').value).trim().replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
   if (!addr) return mpMsg('서버 주소를 입력하세요.');
   if (location.protocol === 'https:') return mpMsg('https 페이지에서는 접속할 수 없습니다. 서버 주소(http://...)로 게임을 여세요.');
-  try { localStorage.setItem('tb_name', $('mpName').value); } catch {}
-  mpMsg('접속 중…');
+  mpStatus('접속 중…');
   let ws;
   try { ws = new WebSocket(`ws://${addr}/ws`); } catch { return mpMsg('주소 형식이 올바르지 않습니다.'); }
-  net.ws = ws;
-  ws.onopen = () => { mpMsg('접속됨'); netSend({ t: 'join', name: $('mpName').value, tank: settings.tank, upg: upgOf(settings.tank), shells: loadoutOf(), mg: mgOf(settings.tank) }); };
+  net.ws = ws; net.addr = addr;
+  ws.onopen = () => { mpStatus('● 서버 연결됨'); mpMsg(''); net.retry = 0; };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } onNet(m); };
-  ws.onerror = () => mpMsg('접속 실패: 서버가 실행 중인지, 주소와 포트가 맞는지 확인하세요.');
+  ws.onerror = () => { if (!net.auto) mpMsg('접속 실패: 서버가 실행 중인지, 주소와 포트가 맞는지 확인하세요.'); };
   ws.onclose = () => {
-    net.ws = null; $('lobby').classList.add('hidden');
+    net.ws = null; net.room = null; net.rooms = []; roomUI();
+    mpStatus('○ 연결 끊김');
     if (net.active) { toMenu(false); mpMsg('서버와 연결이 끊겼습니다.'); }
-    else if ($('mpMsg').textContent === '접속됨') mpMsg('연결이 끊겼습니다.');
+    if (net.auto) setTimeout(() => netConnect(net.addr), Math.min(10000, 2000 * ++net.retry));   // 자동 재접속
   };
 }
-$('mpJoin').addEventListener('click', netConnect);
-$('mpLeave').addEventListener('click', () => { if (net.ws) net.ws.close(); mpMsg(''); });
-$('mpStart').addEventListener('click', () => netSend({ t: 'start', diff: settings.diff, map: settings.map }));
+// 게임을 서버(http://)에서 열었으면 바로 접속해 방 목록을 보여 줌
+if (location.protocol === 'http:') { net.auto = true; $('mpAddr').value = location.host; netConnect(location.host); }
+else { mpStatus(''); $('roomList').innerHTML = '<div class="empty">실시간 방 목록은 게임 서버(node server.js)에서 열었을 때 나타납니다. 아래에서 서버 주소로 접속할 수도 있습니다.</div>'; }
+$('mpJoin').addEventListener('click', () => { net.auto = false; if (net.ws) net.ws.close(); setTimeout(() => netConnect(), 50); });
+$('mpCreate').addEventListener('click', () => { if (!net.ws) return mpMsg('서버에 연결되어 있지 않습니다.'); netSend({ t: 'create', ...profile(), map: settings.map }); });
+$('mpQuick').addEventListener('click', () => { if (!net.ws) return mpMsg('서버에 연결되어 있지 않습니다.'); const r = net.rooms.find(r => r.state === 'lobby' && r.n < r.max); netSend(r ? { t: 'join', room: r.id, ...profile() } : { t: 'create', ...profile(), map: settings.map }); });
+$('roomList').addEventListener('click', e => { const b = e.target.closest('[data-room]'); if (b) netSend({ t: 'join', room: +b.dataset.room, ...profile() }); });
+$('mpLeave').addEventListener('click', () => netSend({ t: 'leave' }));
+
+// 방 목록 / 방 안 화면 갱신
+function roomUI() {
+  const inRoom = !!net.room;
+  document.body.classList.toggle('inroom', inRoom);
+  $('roomBrowse').classList.toggle('hidden', inRoom);
+  $('lobby').classList.toggle('hidden', !inRoom);
+  if (!inRoom) {
+    if (net.ws) $('roomList').innerHTML = net.rooms.length ? net.rooms.map(r => `<div class="room ${r.state}"><div>${esc(r.name)}<small>${MAPS[r.map]?.name || r.map} · ${DIFF_KR[r.diff] || ''} · 방장 ${esc(r.host)}</small></div><span class="n">${r.n}/${r.max}</span>` +
+      (r.state === 'battle' ? '<span class="help">전투 중</span>' : `<button data-room="${r.id}" ${r.n >= r.max ? 'disabled' : ''}>참여</button>`) + '</div>').join('') : '<div class="empty">열린 방이 없습니다. 방을 만들어 보세요.</div>';
+    $('startBtn').textContent = '출 격'; $('mapList').disabled = false;
+    document.querySelectorAll('#diffList button').forEach(b => b.disabled = false);
+    return;
+  }
+  const r = net.room, host = r.host === net.pid, mine = r.players.find(p => p.pid === net.pid);
+  $('lobbyTitle').textContent = `${r.name} · ${MAPS[r.map]?.name || r.map} · ${DIFF_KR[r.diff]}`;
+  $('lobbyTable').innerHTML = '<tr><th>팀</th><th>이름</th><th>전차</th><th>상태</th></tr>' + r.players.map(p =>
+    `<tr class="${p.pid === net.pid ? 'me' : ''}"><td style="color:${p.team === 'A' ? 'var(--ally)' : 'var(--enemy)'}">${p.team === 'A' ? 'A팀' : 'B팀'}</td><td>${esc(p.name)}${p.pid === r.host ? ' ★' : ''}</td><td>${Sim.TANKS[p.tank]?.name || ''}</td><td class="${p.ready ? 'rd' : 'nr'}">${p.ready ? '준비 완료' : '대기'}</td></tr>`).join('');
+  $('startBtn').textContent = mine && mine.ready ? '준비 완료 ✓' : '출격 준비';
+  $('startBtn').classList.toggle('readyOn', !!(mine && mine.ready));
+  // 맵·숙련도: 방장만 바꿀 수 있고, 모두에게 방 설정이 보임
+  settings.map = r.map; settings.diff = r.diff; $('mapList').value = r.map; $('mapList').disabled = !host;
+  document.querySelectorAll('#diffList button').forEach(b => { b.disabled = !host; b.classList.toggle('sel', b.dataset.id === r.diff); });
+}
 
 function onNet(m) {
   if (m.t === 'hello') net.pid = m.pid;
   else if (m.t === 'error') mpMsg(m.msg);
-  else if (m.t === 'lobby') {
-    net.host = m.host;
-    $('lobby').classList.remove('hidden');
-    $('lobbyTable').innerHTML = '<tr><th>팀</th><th>이름</th><th>탱크</th><th></th></tr>' + m.players.map(p =>
-      `<tr class="${p.pid === net.pid ? 'me' : ''}"><td style="color:${p.team === 'A' ? 'var(--ally)' : 'var(--enemy)'}">${p.team === 'A' ? 'A팀' : 'B팀'}</td><td>${esc(p.name)}</td><td>${Sim.TANKS[p.tank]?.name || ''}</td><td>${p.pid === m.host ? '방장' : ''}</td></tr>`).join('');
-    $('mpStart').disabled = m.host !== net.pid;
-    $('mpStart').textContent = m.host === net.pid ? '경기 시작' : '방장이 시작하기를 기다리는 중';
-  } else if (m.t === 'start') {
+  else if (m.t === 'rooms') { net.rooms = m.rooms; if (net.room && !m.rooms.some(r => r.id === net.room.id)) net.room = null; roomUI(); }
+  else if (m.t === 'lobby') { net.room = m; net.host = m.host; roomUI(); }
+  else if (m.t === 'start') {
+    net.room && (net.room.players.forEach(p => { p.ready = false; }));
     setupGame(Sim.createGame({ map: MAPS[m.map], slots: m.slots, seed: m.seed }), m.you);
     Object.assign(net, { active: true, seq: 0, pending: [], outbox: [], snaps: [] });
     net.offset.set(0, 0, 0);
@@ -4686,11 +5280,44 @@ const pv = (() => {
   sc.add(hangar.group);
   return { r, sc, hangar, cam: new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 200), model: null, type: null, yaw: 2.5, pitch: 0.16, drag: null, time: 0 };
 })();
+// ── 멀티 대기실: 큰 격납고에 참가자 전차를 팀별로 나란히 세움 ──
+const lineup = { big: null, items: new Map() };
+function nameTag(text, ready, team) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(16,16,12,.82)'; g.fillRect(0, 18, 512, 92); g.fillStyle = team === 'A' ? '#5fa8ff' : '#ff6a5a'; g.fillRect(0, 18, 10, 92);
+  g.font = 'bold 40px sans-serif'; g.fillStyle = '#efe6cc'; g.fillText(text, 26, 62);
+  g.font = 'bold 30px sans-serif'; g.fillStyle = ready ? '#8fd16a' : '#b0a888'; g.fillText(ready ? '● 출격 준비 완료' : '○ 대기 중', 26, 100);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(5.2, 1.3, 1); sp.renderOrder = 10; return sp;
+}
+function updateLineup() {
+  if (!lineup.big) { lineup.big = HangarBuilder.build(THREE, UTILS, { W: 64, D: 72, H: 16 }); pv.sc.add(lineup.big.group); }
+  const players = net.room.players, seen = new Set(), idx = { A: 0, B: 0 };
+  for (const p of players) {
+    seen.add(p.pid);
+    const i = idx[p.team]++, key = [p.tank, p.mg, p.skin, p.name, p.ready, p.team, i].join('/');
+    let it = lineup.items.get(p.pid);
+    if (it && it.key === key) continue;
+    if (it) { pv.sc.remove(it.model.root, it.tag); disposeGroup(it.model.root); }
+    const model = buildModel(p.tank, p.mg || Sim.MG_DEFAULT[Sim.TANKS[p.tank].nation], p.skin);
+    const x = p.team === 'A' ? -10 : 10, z = -24 + i * 12;
+    model.root.position.set(x, 0, z); model.root.rotation.y = p.team === 'A' ? Math.PI / 2 : -Math.PI / 2;   // 서로 마주 봄
+    const tag = nameTag(`${p.name}${p.pid === net.pid ? ' (나)' : ''} · ${Sim.TANKS[p.tank].name}`, p.ready, p.team); tag.position.set(x, 5.2, z);
+    pv.sc.add(model.root, tag);
+    lineup.items.set(p.pid, { key, model, tag });
+  }
+  for (const [pid, it] of lineup.items) if (!seen.has(pid)) { pv.sc.remove(it.model.root, it.tag); disposeGroup(it.model.root); lineup.items.delete(pid); }
+}
+function clearLineup() {
+  for (const it of lineup.items.values()) { pv.sc.remove(it.model.root, it.tag); disposeGroup(it.model.root); }
+  lineup.items.clear();
+}
+
 function setPreview(type) {
-  const key = type + '/' + mgOf(type);
+  const key = type + '/' + mgOf(type) + '/' + skinIdOf(type);
   if (pv.key === key) return;
   if (pv.model) { pv.sc.remove(pv.model.root); disposeGroup(pv.model.root); }
-  pv.model = buildModel(type, mgOf(type)); pv.type = type; pv.key = key;
+  pv.model = buildModel(type, mgOf(type), skinIdOf(type)); pv.type = type; pv.key = key;
   pv.sc.add(pv.model.root);
 }
 function renderPreview(w, h) {
@@ -4751,17 +5378,19 @@ function shootMgs() {
   }
 }
 function renderMgs() {
-  const type = settings.tank, cur = mgOf(type), lv = upgOf(type).mgun || 0;
+  const type = settings.tank, cur = mgOf(type);
   $('mgBtnImg').innerHTML = `<img src="${mgImgs[cur] || ''}" alt="${cur}" title="${Sim.MGUNS[cur].name}">`;
   $('mgList').innerHTML = Object.entries(Sim.MGUNS).map(([k, b]) => {
-    const st = Sim.mgStats(k, lv), own = mgOwned(k, type), on = k === cur;
+    const up = mgUpOf(k), st = Sim.mgStats(k, up), own = mgOwned(k, type), on = k === cur;
+    const ups = own ? `<div class="mgup">${Object.entries(Sim.MG_UPG).map(([uk, um]) => { const l = up[uk], c = Sim.MG_UPG_COST[l];
+      return `<div class="upg"><span>${um.name} <span class="pips">${Array.from({ length: Sim.MG_UPG_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span></span><small>${um.desc}</small>${l >= Sim.MG_UPG_MAX ? '<button class="max" disabled>최대</button>' : `<button class="buy" data-act="up" data-up="${uk}" ${prog.credits < c ? 'disabled' : ''}>${c.toLocaleString()}</button>`}</div>`; }).join('')}</div>` : '';
     const mb = (label, v, max, txt) => `<div class="mb"><span>${label}</span><i><b style="width:${Math.min(100, v / max * 100)}%"></b></i><span>${txt ?? Math.round(v)}</span></div>`;
     return `<div class="shc mgc ${on ? 'sel' : ''} ${own ? '' : 'locked'}" data-mg="${k}">${on ? '<span class="no">장착 중</span>' : ''}
       <b>${b.name}</b> ${b.cal} · ${NATION[b.nation]}
       <img src="${mgImgs[k] || ''}" alt="${b.name}">
       <div class="bars">${mb('초당 피해', st.dmg * st.rate, 18, (st.dmg * st.rate).toFixed(1))}${mb('발사 속도', st.rate * 60, 1300, Math.round(st.rate * 60) + '/분')}${mb('사거리', st.range, 220, Math.round(st.range) + 'm')}${mb('정확도', 2.2 - st.spread, 2.2, (2.2 - st.spread).toFixed(1))}</div>
       <div class="chips">${b.wound >= 0.02 ? '<span>전차장 저격↑</span>' : ''}${b.rate >= 14 ? '<span>빠른 연사</span>' : ''}${b.spread <= 1 ? '<span>정확함</span>' : ''}</div>
-      ${on ? '' : own ? '<button class="buy" data-act="equip">장착</button>' : `<button class="buy" data-act="buy" ${prog.credits < b.cost ? 'disabled' : ''}>${b.cost.toLocaleString()} 크레딧에 구매</button>`}</div>`;
+      ${on ? '' : own ? '<button class="buy" data-act="equip">장착</button>' : `<button class="buy" data-act="buy" ${prog.credits < b.cost ? 'disabled' : ''}>${b.cost.toLocaleString()} 크레딧에 구매</button>`}${ups}</div>`;
   }).join('');
 }
 
@@ -4780,6 +5409,27 @@ function shootShells() {
     shellImgs[k] = pv.r.domElement.toDataURL('image/png');
     sc.remove(m); disposeGroup(m);
   }
+}
+
+// 도색 썸네일: 전차를 그 도색으로 한 번 촬영해 둠
+const skinImgs = {};
+function skinThumbs(type) {
+  for (const sk of Sim.SKINS[type]) {
+    const k = type + '/' + sk.id; if (skinImgs[k]) continue;
+    const m = buildModel(type, mgOf(type), sk.id); const keep = pv.model; if (keep) pv.sc.remove(keep.root);
+    pv.sc.add(m.root); const t0 = pv.type; pv.type = type;
+    const y = pv.yaw; pv.yaw = 2.1; renderPreview(200, 125); pv.yaw = y; pv.type = t0;
+    skinImgs[k] = pv.r.domElement.toDataURL('image/jpeg', 0.8);
+    pv.sc.remove(m.root); disposeGroup(m.root); if (keep) pv.sc.add(keep.root);
+  }
+}
+function renderSkins() {
+  const type = settings.tank, cur = skinIdOf(type);
+  skinThumbs(type);
+  $('skinList').innerHTML = Sim.SKINS[type].map(sk => {
+    const own = skinOwned(type, sk.id);
+    return `<div class="sk ${sk.id === cur ? 'sel' : ''} ${own ? '' : 'locked'}" data-skin="${sk.id}" title="${sk.name}"><img src="${skinImgs[type + '/' + sk.id]}" alt="${sk.name}">${sk.name}<span class="pr">${sk.id === cur ? '사용 중' : own ? '보유' : sk.cost.toLocaleString() + ' 크레딧'}</span></div>`;
+  }).join('');
 }
 
 const effFront = d => Math.round(d.armor.front / Math.cos(D(d.armor.slope || 0)));
@@ -4805,9 +5455,10 @@ function buildMenu() {
     $('credits').textContent = prog.credits.toLocaleString(); $('xp').textContent = prog.xp.toLocaleString();
     const id = settings.tank, b = Sim.TANKS[id], u = upgOf(id), c = Sim.applyUpgrades(b, u);
     setPreview(id);
-    netSend({ t: 'tank', tank: id, upg: u, shells: loadoutOf(), mg: mgOf(id) });
+    netSend({ t: 'tank', ...profile() });
     renderMgs();
     renderShells();
+    renderSkins();
     // 능력치 막대: 회색 = 기본, 금색 = 업그레이드로 늘어난 부분
     const bar = (label, bv, cv, max, unit, lowerBetter, digits = 0) => {
       const f = v => (lowerBetter ? (max - v) / max : v / max) * 100, better = lowerBetter ? cv < bv - 1e-6 : cv > bv + 1e-6;
@@ -4854,6 +5505,11 @@ function buildMenu() {
   $('mgList').onclick = e => {
     const btn = e.target.closest('button'), card = e.target.closest('.mgc'); if (!btn || !card) return;
     const k = card.dataset.mg, b = Sim.MGUNS[k];
+    if (btn.dataset.act === 'up') {   // 기관총 개량 (그 기관총에 저장, 모든 전차 공용)
+      const u = mgUpOf(k), uk = btn.dataset.up, c = Sim.MG_UPG_COST[u[uk]];
+      if (u[uk] >= Sim.MG_UPG_MAX || prog.credits < c) return;
+      prog.credits -= c; u[uk]++; (prog.mgUp ||= {})[k] = u; saveProg(); sync(); return;
+    }
     if (btn.dataset.act === 'buy') { if (prog.credits < b.cost) return; prog.credits -= b.cost; (prog.mgOwned ||= []).push(k); }
     (prog.mg ||= {})[settings.tank] = k; saveProg(); sync();
   };
@@ -4867,6 +5523,17 @@ function buildMenu() {
   $('shellDone').onclick = () => openShells(false);
   $('shellModal').onclick = e => { if (e.target.id === 'shellModal') openShells(false); };
   addEventListener('keydown', e => { if (e.code === 'Escape' && !$('shellModal').classList.contains('hidden')) openShells(false); });
+  // 도색: 보유하면 바로 적용, 아니면 군자금으로 구매 후 적용
+  $('skinList').onclick = e => {
+    const el = e.target.closest('.sk'); if (!el) return;
+    const type = settings.tank, sk = Sim.SKINS[type].find(x => x.id === el.dataset.skin);
+    if (!skinOwned(type, sk.id)) {
+      if (prog.credits < sk.cost) { el.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 200); return; }
+      if (!confirm(`${Sim.TANKS[type].name} · ${sk.name} 도색을 ${sk.cost.toLocaleString()} 크레딧에 구매할까요?`)) return;
+      prog.credits -= sk.cost; ((prog.skinsOwned ||= {})[type] ||= []).push(sk.id);
+    }
+    (prog.skin ||= {})[type] = sk.id; saveProg(); sync();
+  };
   $('upgList').onclick = e => {
     const k = e.target.dataset.upg; if (!k) return;
     const u = upgOf(settings.tank), cost = Sim.UPG_COST[u[k]];
@@ -4874,12 +5541,12 @@ function buildMenu() {
     prog.credits -= cost; u[k]++; saveProg(); sync();
   };
   $('tankList').onclick = e => { const c = e.target.closest('.card'); if (c) { settings.tank = c.dataset.id; sync(); } };
-  $('mapList').onchange = e => { settings.map = e.target.value; sync(); };
-  $('diffList').onclick = e => { if (e.target.dataset.id) { settings.diff = e.target.dataset.id; sync(); } };
+  $('mapList').onchange = e => { settings.map = e.target.value; if (net.room) netSend({ t: 'settings', map: settings.map, diff: settings.diff }); sync(); };
+  $('diffList').onclick = e => { if (e.target.dataset.id && !e.target.disabled) { settings.diff = e.target.dataset.id; if (net.room) netSend({ t: 'settings', map: settings.map, diff: settings.diff }); sync(); } };
   menuSync = sync;
   sync();
   $('startBtn').disabled = false;
-  $('startBtn').onclick = startGame;
+  $('startBtn').onclick = () => { if (net.room) { const mine = net.room.players.find(p => p.pid === net.pid); netSend({ t: 'ready', on: !(mine && mine.ready) }); } else startGame(); };
   $('loadMsg').textContent = '';
 }
 let menuSync = () => {};
@@ -4930,12 +5597,30 @@ renderer.setAnimationLoop(() => {
     updateDebris(sdt);
     updateRings(sdt);
     updateMgTracers(sdt);
-    updateSnow(dt);
+    updateSnow(dt); updateCollapse(dt);
     if (world && (wreckT -= sdt) < 0) { wreckT = 0.35; for (const w of world.wrecks) emit(new THREE.Vector3(w.x, w.y, w.z).add(rv(1)), { color: 0x3a3632, size: 1.5, grow: 2.5, life: 7, opacity: 0.35, vel: new THREE.Vector3(0.6, 2.2, 0.3), drag: 0.7 }); }
     updateHUD(dt, focus);
     renderer.render(scene, camera);
+  } else if (net.room) {
+    // 멀티 대기실: 큰 격납고 전경, 참가자 전차가 줄지어 있고 카메라가 천천히 흔들림
+    pv.time += dt;
+    updateLineup(); pv.sc.fog.near = 60; pv.sc.fog.far = 150;
+    pv.hangar.group.visible = false; lineup.big.group.visible = true; if (pv.model) pv.model.root.visible = false;
+    if (!pv.drag) pv.yaw += dt * 0.05;
+    for (const it of lineup.items.values()) { it.model.turret.rotation.y = Math.sin(pv.time * 0.4 + it.model.root.position.z) * 0.3; }
+    lineup.big.update(dt, pv.time);
+    const cv = $('preview'), { r, cam } = pv, w = cv.clientWidth, h = cv.clientHeight;
+    if (w) {
+      const pr = r.getPixelRatio(); if (r.domElement.width !== Math.round(w * pr) || r.domElement.height !== Math.round(h * pr)) r.setSize(w, h, false);
+      cam.aspect = w / h; cam.updateProjectionMatrix();
+      const a = Math.sin(pv.yaw) * 0.5, dist = 34;
+      cam.position.set(Math.sin(a) * dist, 9 + pv.pitch * 20, 30 + Math.cos(a) * 4); cam.lookAt(0, 1.5, -2);
+      r.render(pv.sc, cam);
+    }
   } else if (pv.model) {
     // 격납고: 전차 주위를 천천히 도는 카메라, 포탑이 천천히 움직임, 먼지·전등 깜빡임
+    if (lineup.items.size) clearLineup(); pv.sc.fog.near = 30; pv.sc.fog.far = 75;
+    pv.hangar.group.visible = true; if (lineup.big) lineup.big.group.visible = false; pv.model.root.visible = true;
     pv.time += dt;
     if (!pv.drag) pv.yaw += dt * 0.12;
     pv.model.turret.rotation.y = Math.sin(pv.time * 0.4) * 0.35;
@@ -4951,7 +5636,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 window.__game = true; // 로딩 완료 표시 (오류 감지용)
-window.__ui = { startGame, camera, renderer, scene, net, kc, get meshes() { return meshes; }, get started() { return started; }, get mouseDown() { return mouseDown; }, get game() { return game; }, keys, setAim: (y, p) => { aimYaw = y; aimPitch = p; }, toggleView: () => { gunner = !gunner; } }; // 테스트용
+window.__ui = { startGame, camera, renderer, scene, net, kc, get meshes() { return meshes; }, get started() { return started; }, get mouseDown() { return mouseDown; }, get game() { return game; }, keys, setAim: (y, p) => { aimYaw = y; aimPitch = p; }, toggleView: () => { gunner = !gunner; }, pv };  // 테스트용
 </script>
 </body>
 </html>

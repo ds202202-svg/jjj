@@ -5,6 +5,7 @@
 'use strict';
 const SPEED_OF_SOUND = 343;
 let ctx = null, mufOn = false, pausedA = false, voices = 0, lastResume = 0, engT = 0, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
+const recent = new Map();
 const BUF = {};   // 미리 만든 소리 (이름 → AudioBuffer 여러 개)
 let lis = { x: 0, y: 0, z: 0 };
 
@@ -197,8 +198,8 @@ function init() {
   if (ctx) return true;
   const C = root.AudioContext || root.webkitAudioContext;
   if (!C) return false;
-  ctx = new C();
-  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.12;   // 짧은 release: 큰 소리 뒤 다른 소리가 오래 눌려 '끊기는' 느낌 방지
+  try { ctx = new C({ latencyHint: 'playback' }); } catch { ctx = new C(); }   // 큰 버퍼: 그래픽이 무거울 때 오디오 스레드가 굶어 '뚝뚝 끊기는' 현상 방지
+  comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 14; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.25;   // 부드러운 압축: 큰 소리 뒤 다른 소리가 '뚝' 눌려 사라지는 펌핑 방지
   master = ctx.createGain(); master.gain.value = muted ? 0 : vol;
   muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000;
   analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
@@ -220,7 +221,9 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   const list = BUF[name]; if (!list || !list.length) return;
   const d = pos ? Math.hypot(pos.x - lis.x, pos.y - lis.y, pos.z - lis.z) : 0;
   if (d > max) return;
-  if (voices > 40 && gain < 1) return;   // 동시에 너무 많으면 작은 소리부터 버림 (오디오 끊김 방지)
+  if (voices > 48 && gain < 1) return;   // 동시에 너무 많으면 작은 소리부터 버림 (오디오 끊김 방지)
+  const key = name + Math.round((pos ? pos.x : 0) / 6) + ':' + Math.round((pos ? pos.z : 0) / 6), T0 = now();   // 같은 자리 같은 소리가 한순간에 겹치면 하나만 (볼륨 폭주·끊김 방지)
+  if (recent.get(key) > T0 - 0.03) return; recent.set(key, T0); if (recent.size > 200) recent.clear();
   const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
   src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
   // 거리 감쇠: ref 안은 그대로, 밖은 완만하게, 최저 크기(floor) 보장 → 멀리서 터져도 들림
@@ -237,7 +240,7 @@ function play(name, pos, { gain = 1, rate = 1, ref = 15, roll = 1.0, max = 1800,
   out.connect(master);
   const send = ctx.createGain(); send.gain.value = Math.min(1, 0.12 + d / 500) * wet; out.connect(send); send.connect(revIn);
   src.start(now() + 0.005 + (noDelay ? 0 : Math.min(0.6, d / SPEED_OF_SOUND * 0.5)));   // 음속 지연 (길면 고장처럼 느껴져 줄임)
-  voices++; src.onended = () => { voices--; src.disconnect(); };
+  voices++; src.onended = () => { voices--; for (const n of [src, g, lp, out, send]) n.disconnect(); };   // 노드를 모두 떼어 오디오 스레드 부하가 쌓이지 않게
   return { src, g };
 }
 
@@ -319,6 +322,8 @@ function startWind() {
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.6;
   n.connect(f); f.connect(g); n.start(); wind = g;
 }
+
+document.addEventListener('visibilitychange', () => { if (ctx && !pausedA && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume().catch(() => {}); });   // 탭 복귀 즉시 재개
 
 root.GameAudio = {
   // 첫 클릭 때 호출 (브라우저는 사용자 동작 뒤에만 소리를 허용)

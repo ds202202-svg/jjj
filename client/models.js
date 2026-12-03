@@ -24,20 +24,40 @@ const SCHEMES = {
   tiger:   { base: '#b39f6b', blobs: [['#5c6440', 9, 26], ['#6e4b33', 6, 22]] },
   panther: { base: '#b8a46c', blobs: [['#53603b', 20, 26], ['#6b4630', 16, 22]], dots: true },
 };
-function paintTex(scheme) {
-  const t = canvasTex('paint_' + scheme, 512, 512, (g, w, h) => {
-    const s = SCHEMES[scheme], R = rng(scheme.length * 7919);
+function paintTex(key, sk) {
+  const t = canvasTex('paint_' + key, 512, 512, (g, w, h) => {
+    const s = sk || SCHEMES[key], R = rng(key.length * 7919 + key.charCodeAt(key.length - 1));
+    const wrapDraw = (fn) => { for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
     g.fillStyle = s.base; g.fillRect(0, 0, w, h);
-    for (const [col, n, size] of s.blobs) {
+    for (const [col, n, size] of s.blobs || []) {   // 부드러운 얼룩
       g.fillStyle = col;
       for (let i = 0; i < n; i++) {
-        const x = R() * w, y = R() * h;
-        for (let k = 0; k < 7; k++) for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) {
-          g.beginPath(); g.ellipse(x + ox + (R() - 0.5) * size * 2.5, y + oy + (R() - 0.5) * size * 2.5, size * (0.5 + R()), size * (0.3 + R() * 0.6), R() * 3, 0, 7); g.fill();
-        }
+        const x = R() * w, y = R() * h, pts = Array.from({ length: 7 }, () => [(R() - 0.5) * size * 2.5, (R() - 0.5) * size * 2.5, size * (0.5 + R()), size * (0.3 + R() * 0.6), R() * 3]);
+        wrapDraw(() => { for (const [dx, dy, rx, ry, rot] of pts) { g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, rot, 0, 7); g.fill(); } });
       }
     }
-    if (s.dots) for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? s.base : '#56623c'; g.beginPath(); g.arc(R() * w, R() * h, 2 + R() * 3, 0, 7); g.fill(); }
+    for (const [col, n, width] of s.stripes || []) {   // 비스듬한 붓질 줄무늬
+      g.strokeStyle = col; g.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const x = R() * w, y = R() * h, len = 120 + R() * 200, a = -0.9 + (R() - 0.5) * 0.5, lw = width * (0.6 + R() * 0.6);
+        wrapDraw(() => { g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (R() - 0.5) * 30, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); });
+      }
+    }
+    for (const [col, n, size] of s.poly || []) {   // 각진 분할 위장
+      g.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const x = R() * w, y = R() * h, k = 4 + Math.floor(R() * 3), pts = Array.from({ length: k }, (_, j) => { const a = j / k * 6.28 + R() * 0.6, r = size * (0.6 + R() * 0.8); return [Math.cos(a) * r, Math.sin(a) * r * 0.7]; });
+        wrapDraw(() => { g.beginPath(); pts.forEach(([px, py], j) => j ? g.lineTo(x + px, y + py) : g.moveTo(x + px, y + py)); g.fill(); });
+      }
+    }
+    if (s.dots) { const dc = typeof s.dots === 'string' ? s.dots : '#56623c'; for (let i = 0; i < 500; i++) { g.fillStyle = R() < 0.5 ? s.base : dc; g.beginPath(); g.arc(R() * w, R() * h, 2 + R() * 3, 0, 7); g.fill(); } }
+    if (s.wash) {   // 겨울 백색 칠: 손으로 대충 칠해 바탕색이 군데군데 비침
+      g.fillStyle = s.wash; g.globalAlpha = 0.92; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+      g.fillStyle = s.base;
+      for (let i = 0; i < 70; i++) { const x = R() * w, y = R() * h; g.globalAlpha = 0.3 + R() * 0.5; g.beginPath(); g.ellipse(x, y, 4 + R() * 22, 2 + R() * 8, R() * 3, 0, 7); g.fill(); }
+      for (let i = 0; i < 300; i++) { g.globalAlpha = 0.25; g.fillRect(R() * w, R() * h, 1 + R() * 2, 6 + R() * 30); }   // 붓 자국
+      g.globalAlpha = 1;
+    }
     for (let i = 0; i < 9000; i++) { g.fillStyle = R() > 0.5 ? 'rgba(255,250,230,0.05)' : 'rgba(30,25,15,0.08)'; g.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
     for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(45,38,25,0.07)'; g.fillRect(R() * w, R() * h, 1 + R() * 2, 20 + R() * 90); } // 빗물 자국
     for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(120,110,95,0.12)'; g.fillRect(R() * w, R() * h, 3 + R() * 10, 1 + R() * 2); } // 긁힘
@@ -479,6 +499,16 @@ function details(c, d) {
       c.add(cylX(0.06, 0.12, 8), m.metal, c.root, s * (g.xc - g.tw / 2 - 0.08), idl.y, idl.z);                                                         // 궤도 장력 조절기
       for (let k = 0; k < 3; k++) c.add(box(0.08, 0.04, 0.12), m.metal, c.root, s * w * 0.3, base + 0.02, -l * 0.15 - k * 0.5);                         // 갑판 고정쇠
     }
+    // 개척 공구 (삽·도끼·쇠지렛대·대형 망치) — 왼쪽 갑판 가장자리에 고정
+    const tx = -(w / 2 - 0.14), ty = base + 0.04, z0 = -l * 0.08;
+    c.add(cylZ(0.022, 1.05, 6), m.wood, c.root, tx, ty, z0 - 0.5); c.add(box(0.2, 0.025, 0.28), m.metal, c.root, tx, ty, z0 - 1.15);                 // 삽
+    c.add(cylZ(0.024, 0.8, 6), m.wood, c.root, tx + 0.13, ty, z0 - 0.45); c.add(box(0.05, 0.16, 0.12), m.metal, c.root, tx + 0.13, ty + 0.05, z0 - 0.08);  // 도끼
+    c.add(cylZ(0.016, 1.4, 6), m.metal, c.root, tx + 0.24, ty, z0 - 0.75);                                                                           // 쇠지렛대
+    c.add(cylZ(0.022, 0.9, 6), m.wood, c.root, tx + 0.34, ty, z0 - 0.5); c.add(cylX(0.05, 0.22, 8), m.metal, c.root, tx + 0.34, ty, z0 - 0.98);       // 대형 망치
+    for (const k of [0.15, 1.0]) c.add(box(0.42, 0.05, 0.04), m.metal, c.root, tx + 0.17, ty + 0.03, z0 - k);                                       // 고정 띠
+    // 미등 (빨간 렌즈) + 뒷판 공구함
+    const red = new T.MeshStandardMaterial({ color: 0x701010, emissive: 0x300000, roughness: 0.3 });
+    for (const s of [-1, 1]) { c.add(box(0.12, 0.09, 0.05), m.metal, c.root, s * w * 0.4, base - 0.12, -l / 2 - 0.05); c.add(box(0.08, 0.05, 0.03), red, c.root, s * w * 0.4, base - 0.12, -l / 2 - 0.08); }
     // 배기구 그을음 (뒷판의 검은 얼룩)
     const soot = new T.Mesh(new T.PlaneGeometry(w * 0.7, h * 0.8), new T.MeshStandardMaterial({ map: sootTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     soot.position.set(0, 0.5 + h * 0.55, -l / 2 - 0.12); soot.rotation.y = PI; soot.userData.keep = true; c.root.add(soot);
@@ -558,6 +588,9 @@ function commander(c, crew, x, y, z, nation) {
   put(head, new T.SphereGeometry(0.1, 14, 12), skin, 0, 0, 0).scale.set(0.95, 1.08, 1);
   put(head, new T.SphereGeometry(0.02, 6, 4), skin, 0, -0.01, 0.1);                           // 코
   for (const s of [-1, 1]) { put(head, new T.SphereGeometry(0.03, 6, 6), skin, s * 0.097, 0, 0).scale.set(0.5, 1, 0.8); put(head, new T.SphereGeometry(0.012, 6, 4), black, s * 0.035, 0.02, 0.09); } // 귀·눈
+  for (const s of [-1, 1]) put(head, box(0.045, 0.012, 0.015), dark, s * 0.037, 0.045, 0.092, 0, 0, s * -0.15);       // 눈썹
+  put(head, box(0.045, 0.01, 0.012), M(0x8a5a48), 0, -0.05, 0.093);                                                       // 입
+  put(head, new T.SphereGeometry(0.075, 10, 6), skin, 0, -0.045, 0.03).scale.set(1, 0.7, 1);                              // 턱
   // 머리에 쓴 것 (국적별)
   if (nation === 'de') {
     put(head, cylY(0.105, 0.06, 14), hat, 0, 0.08, 0); put(head, box(0.16, 0.015, 0.07), hat, 0, 0.055, 0.09);                 // 정모
@@ -616,6 +649,8 @@ const EXTRAS = {
     antenna(c, c.t, 0.65, 0.9, -1.0, 2.6);
     jerry(c, c.root, 1.0, 1.72, -2.45); jerry(c, c.root, 0.78, 1.72, -2.45);
     c.add(cylX(0.2, 1.7, 12), tarpMat(), c.root, -0.5, 1.92, -2.35);                       // 말아 둔 방수포
+    c.add(cylY(0.14, 0.12, 12), c.m.metal, c.t, -0.35, 0.93, -0.65);                          // 포탑 환기구
+    for (let i = 0; i < 4; i++) c.add(box(0.5, 0.06, 0.16), c.m.link, c.t, -0.3, 0.92, 0.2 - i * 0.18).rotation.z = 0.05; // 포탑 위 예비 궤도판
     for (const s of [1, -1]) c.add(box(0.4, 0.3, 0.6), tarpMat(), c.root, s * 0.6, 1.85, -1.1); // 배낭
     for (let i = 0; i < 6; i++) c.add(box(0.55, 0.25, 0.35), tarpMat(), c.root, -0.75 + (i % 3) * 0.55, 1.55 + Math.floor(i / 3) * 0.2, 2.45 - Math.floor(i / 3) * 0.12); // 전면 모래주머니
   },
@@ -627,6 +662,11 @@ const EXTRAS = {
     antenna(c, c.t, -0.85, 0.82, -0.7, 2.3);
     for (const s of [1, -1]) c.add(cylZ(0.12, 2.6, 8), c.m.wood, c.root, s * 1.36, 1.5, -1.1);   // 통나무 (자력 탈출용)
     c.add(box(0.9, 0.35, 0.5), c.m.metal, c.root, 0.6, 1.75, -2.2);                               // 공구함
+    for (const s of [1, -1]) {                                                                     // 탑승 보병용 손잡이 + 측면 예비 궤도
+      c.add(cylZ(0.02, 1.3, 6), c.m.metal, c.t, s * 1.22, 0.55, -0.15);
+      for (const z of [0.45, -0.75]) c.add(cylX(0.018, 0.12, 6), c.m.metal, c.t, s * 1.16, 0.55, z);
+      for (let i = 0; i < 3; i++) c.add(box(0.05, 0.2, 0.5), c.m.link, c.root, s * 1.52, 1.12, 1.9 - i * 0.52);
+    }
   },
   tiger(c, crew) {
     for (const s of [1, -1]) { weld(c, s * 1.7, 1.05, 2.66, s * 1.7, 1.8, 2.62); weld(c, s * 1.7, 1.8, 2.62, s * 1.7, 1.8, -3.1); }
@@ -636,6 +676,9 @@ const EXTRAS = {
     c.add(box(1.3, 0.55, 0.07), c.m.link, c.root, 0, 1.45, 2.7);                                  // 전면 예비 궤도
     for (const s of [1, -1]) jerry(c, c.root, s * 1.35, 1.8, -2.6, PI / 2);
     c.add(cylZ(0.05, 1.2, 6), c.m.wood, c.root, -0.9, 1.84, 1.6);                                 // 잭 받침
+    c.add(box(1.5, 0.5, 0.45), c.m.paint, c.t, 0, 0.55, -1.72);                                   // 포탑 뒤 적재함(게펙카스텐)
+    for (const s of [1, -1]) { c.add(cylZ(0.24, 0.9, 14), c.m.paint, c.root, s * 0.75, 1.55, -3.35); c.add(cylZ(0.25, 0.06, 14), c.m.metal, c.root, s * 0.75, 1.55, -2.9); } // 파이펠 공기 필터
+    for (const s of [1, -1]) c.add(cylZ(0.025, 3.4, 5), c.m.metal, c.root, s * 1.72, 1.6, -0.3);  // 견인 케이블
   },
   panther(c, crew) {
     for (const s of [1, -1]) { weld(c, s * 1.65, 1.0, 3.45, s * 1.3, 1.7, 2.45); weld(c, s * 1.3, 1.7, 2.45, s * 1.3, 1.7, -3.05); }
@@ -644,6 +687,9 @@ const EXTRAS = {
     antenna(c, c.root, 1.25, 1.7, -2.8, 2.2);
     for (const s of [1, -1]) { c.add(new T.TorusGeometry(0.3, 0.03, 6, 16, PI * 1.6), c.m.metal, c.root, s * 0.9, 1.72, -2.4).rotation.x = -PI / 2; } // 견인 케이블 감은 것
     c.add(box(0.5, 0.06, 1.0), c.m.metal, c.root, 0, 1.73, -1.0);
+    for (const s of [1, -1]) { c.add(box(0.6, 0.45, 0.55), c.m.paint, c.root, s * 0.85, 1.35, -3.65); c.add(box(0.62, 0.04, 0.57), c.m.metal, c.root, s * 0.85, 1.58, -3.65); } // 뒤 적재함 2개
+    for (const s of [1, -1]) for (let i = 0; i < 3; i++) c.add(box(0.05, 0.42, 0.24), c.m.link, c.t, s * 1.24, 0.45, 0.4 - i * 0.27);   // 포탑 옆 예비 궤도
+    c.add(cylZ(0.06, 2.6, 8), c.m.metal, c.root, 1.45, 1.6, -0.6);                                // 청소봉 통
   },
   churchill(c, crew) {
     for (const s of [1, -1]) for (const y of [0.65, 1.7]) bolts(c, c.root, s * 1.6, y, 3.1, -3.1, 16);         // 측면 상자 볼트
@@ -654,6 +700,9 @@ const EXTRAS = {
     c.add(box(1.4, 0.4, 0.6), c.m.metal, c.root, 0, 2.1, -3.2);                                    // 뒤 적재함
     c.add(cylX(0.22, 1.6, 12), tarpMat(), c.root, 0, 2.15, -2.75);
     jerry(c, c.root, 0.9, 1.9, -3.25); jerry(c, c.root, -0.9, 1.9, -3.25);
+    jerry(c, c.root, 0.9, 1.9, -3.25); jerry(c, c.root, -0.9, 1.9, -3.25);
+    for (const s of [1, -1]) for (let i = 0; i < 3; i++) c.add(box(0.05, 0.4, 0.3), c.m.link, c.t, s * 1.13, 0.5, 0.55 - i * 0.33);   // 포탑 옆 예비 궤도
+    c.add(box(1.5, 0.35, 0.25), c.m.metal, c.root, 0, 1.75, 3.55);                                 // 전면 공구함
   },
   cromwell(c, crew) {
     fender(c, -3.1, 3.1, 1.02, true);
@@ -663,6 +712,8 @@ const EXTRAS = {
     antenna(c, c.t, -0.85, 0.9, -0.75, 2.4);
     jerry(c, c.root, 0.7, 1.6, -2.9); jerry(c, c.root, -0.7, 1.6, -2.9);
     c.add(cylX(0.2, 1.6, 12), tarpMat(), c.root, 0, 1.82, -2.5);
+    c.add(box(1.7, 0.38, 0.4), c.m.paint, c.t, 0, 0.45, -1.32);                                    // 포탑 뒤 적재함
+    for (const s of [1, -1]) for (let k = 0; k < 2; k++) c.add(cylZ(0.045, 0.3, 8), c.m.metal, c.t, s * (0.5 + k * 0.12), 0.95, 0.9).rotation.x = -0.6;   // 연막 발사기
   },
 };
 
@@ -670,7 +721,8 @@ const EXTRAS = {
 function build(THREE, utils, type, d, opts = {}) {
   T = THREE;
   const spec = SPECS[type];
-  const paint = new T.MeshStandardMaterial({ map: paintTex(spec.scheme), roughness: 0.78, metalness: 0.28 });
+  const skin = window.Sim && window.Sim.skinOf ? window.Sim.skinOf(type, opts.skin) : null;
+  const paint = new T.MeshStandardMaterial({ map: skin ? paintTex(type + '_' + skin.id, skin) : paintTex(spec.scheme), roughness: 0.78, metalness: 0.28 });
   if (spec.scheme === 'tiger' || spec.scheme === 'panther') { paint.bumpMap = zimmeritTex(); paint.bumpScale = 0.6; }
   const paint2 = paint.clone(); paint2.side = T.DoubleSide; paint2.bumpMap = null;
   const m = {
@@ -726,7 +778,7 @@ function build(THREE, utils, type, d, opts = {}) {
     trackMeshes[side > 0 ? 0 : 1] = tm;
     trackMats[side > 0 ? 0 : 1].userData.linkLen = rb.linkLen;
     for (const [z, y, r, dx] of g.wheels) wheels.push({ kind: 'road', side, x: side * (g.xc + (dx || 0)), y, z, r, w: g.wheelW });
-    for (const [z, y, r] of g.rollers || []) wheels.push({ kind: 'road', side, x: side * g.xc, y, z, r, w: g.tw * 0.5 });
+    for (const [z, y, r] of g.rollers || []) wheels.push({ kind: 'road', roller: true, side, x: side * g.xc, y, z, r, w: g.tw * 0.5 });
     const spr = g.sprocket === 'rear' ? g.rear : g.front, idl = g.sprocket === 'rear' ? g.front : g.rear;
     wheels.push({ kind: 'sprocket', side, x: side * g.xc, y: spr.y, z: spr.z, r: spr.r - 0.05, w: g.tw * 0.6 });
     wheels.push({ kind: 'road', side, x: side * g.xc, y: idl.y, z: idl.z, r: idl.r - 0.05, w: g.tw * 0.6 });
@@ -737,7 +789,7 @@ function build(THREE, utils, type, d, opts = {}) {
   const dist = [0, 0], mtx = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pv = new T.Vector3(), AX = new T.Vector3(1, 0, 0);
   const placeWheels = () => {
     for (const { im, list } of wheelSets) {
-      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y, w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), w.gone ? sc.set(0, 0, 0) : sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
+      list.forEach((w, i) => { mtx.compose(pv.set(w.x, w.y + (w.dy || 0), w.z), q.setFromAxisAngle(AX, dist[w.side > 0 ? 0 : 1] / w.r), w.gone ? sc.set(0, 0, 0) : sc.set(w.w, w.r, w.r)); im.setMatrixAt(i, mtx); });
       im.instanceMatrix.needsUpdate = true;
     }
   };
@@ -789,8 +841,10 @@ function build(THREE, utils, type, d, opts = {}) {
     },
     mats: [paint, paintT, paint2, m.metal, m.rubber, m.wood, m.link, ...trackMats, ...decalMats],
     // vL, vR: 왼쪽(+x)·오른쪽 궤도 속도 (m/s)
-    animate(dt, vL, vR) {
+    // ground(x, z): 차체 좌표 바퀴 자리에서 땅까지의 높이 차 → 바퀴마다 따로 오르내림(개별 서스펜션)
+    animate(dt, vL, vR, ground) {
       dist[0] += vL * dt; dist[1] += vR * dt;
+      if (ground) for (const w of wheels) if (w.kind === 'road' && !w.roller) w.dy = (w.dy || 0) + (Math.max(-0.1, Math.min(0.12, ground(w.x, w.z))) - (w.dy || 0)) * Math.min(1, dt * 14);
       placeWheels();
       trackMats.forEach((mt, i) => { mt.map.offset.y = dist[i] / mt.userData.linkLen; });
     },
