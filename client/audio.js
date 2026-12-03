@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const SPEED_OF_SOUND = 343;
-let ctx = null, pausedA = false, voices = 0, lastResume = 0, engT = 0, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
+let ctx = null, mufOn = false, pausedA = false, voices = 0, lastResume = 0, engT = 0, master, comp, revIn, muffle, analyser, noiseBuf, vol = 0.8, muted = false, building = null;
 const BUF = {};   // 미리 만든 소리 (이름 → AudioBuffer 여러 개)
 let lis = { x: 0, y: 0, z: 0 };
 
@@ -332,15 +332,19 @@ root.GameAudio = {
   listener(cam) {
     if (ctx && !pausedA && ctx.state !== 'running' && document.visibilityState === 'visible' && performance.now() - lastResume > 1000) { lastResume = performance.now(); ctx.resume().catch(() => {}); }
     if (!ctx) return;
-    const L = ctx.listener, T = now(), f = cam.getWorldDirection(new cam.position.constructor()), p = cam.position;
+    const L = ctx.listener, f = cam.getWorldDirection(new cam.position.constructor()), p = cam.position;
     lis = { x: p.x, y: p.y, z: p.z };
-    if (L.positionX) { L.positionX.setTargetAtTime(p.x, T, 0.02); L.positionY.setTargetAtTime(p.y, T, 0.02); L.positionZ.setTargetAtTime(p.z, T, 0.02);
-      L.forwardX.setTargetAtTime(f.x, T, 0.02); L.forwardY.setTargetAtTime(f.y, T, 0.02); L.forwardZ.setTargetAtTime(f.z, T, 0.02); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+    // 매 프레임 호출되므로 자동화 예약(setTargetAtTime)을 쓰지 않고 값만 바꿈 — 예약이 끝없이 쌓이면 오디오가 점점 무거워져 끊김
+    if (L.positionX) { L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
     else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   },
   engines: updateEngines,
   battle(on) { battleOn = on; if (wind) wind.gain.setTargetAtTime(on ? (BUF.ambience ? 0.35 : 0.06) : 0, now(), 0.5); if (!on && ctx) for (const [id, e] of engines) stopEngine(id, e); },
-  muffle(on) { if (muffle) muffle.frequency.setTargetAtTime(on ? 700 : 20000, now(), 0.08); },
+  muffle(on) {   // 킬캠 중 약간 먹먹하게. 상태가 바뀔 때만 예약
+    if (!muffle || on === mufOn) return; mufOn = on;
+    muffle.frequency.cancelScheduledValues(now()); muffle.frequency.setTargetAtTime(on ? 2200 : 20000, now(), 0.08);
+  },
+  stats() { return { voices, engines: engines.size, state: ctx && ctx.state }; },
   setVolume(v) { vol = v; if (master) master.gain.setTargetAtTime(muted ? 0 : vol, now(), 0.05); },
   toggleMute() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : vol, now(), 0.05); return muted; },
   get muted() { return muted; },
