@@ -169,6 +169,11 @@
   #mods span { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: rgba(0,0,0,.5); color: #8a8574; border: 1px solid #3a382f; }
   #mods span.d1 { color: #ffd27a; border-color: #8a6a2a; }
   #mods span.d2 { color: #ff6a5a; border-color: #8a2a22; background: rgba(90,20,15,.5); }
+  #keys { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 10px; max-width: 56vw; font-size: 11px; color: #c9c3ad; opacity: .75; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  #keys kbd { font: 600 10px/1 inherit; font-family: inherit; padding: 2px 4px; margin-right: 3px; border: 1px solid #6b6754; border-bottom-width: 2px; border-radius: 3px; background: rgba(20,20,16,.6); color: #f0e6c8; }
+  #skinList .sk.try { border-color: #7fb6e0; box-shadow: 0 0 0 1px #7fb6e0 inset; }
+  #skinList .sk.try .pr { color: #9fd0f5; }
+  #skinHint { font-size: 11px; color: #9a9378; margin: 2px 0 6px; }
   #ammo { position: absolute; right: 16px; bottom: 16px; width: 200px; font-size: 13px; line-height: 1.7; }
   #ammo .sh { display: flex; justify-content: space-between; padding: 0 6px; }
   #ammo .sh.sel { background: rgba(217,164,65,.35); }
@@ -322,6 +327,7 @@
   <div class="hg-right plate">
     <div id="tankInfo"></div>
     <h2 class="stencil" style="margin-top:14px">도색 · 위장</h2>
+    <div id="skinHint">눌러서 미리보기 · 미보유 도색은 한 번 더 누르면 구매</div>
     <div id="skinList"></div>
     <h2 class="stencil" style="margin-top:14px">정비 · 개량</h2>
     <div id="upgList"></div>
@@ -379,6 +385,7 @@
 </div>
 
 <div id="hud" class="hidden">
+  <div id="keys"><span><kbd>W</kbd><kbd>S</kbd>전진·후진</span><span><kbd>A</kbd><kbd>D</kbd>회전</span><span><kbd>Shift</kbd>브레이크</span><span><kbd>마우스</kbd>조준</span><span><kbd>좌클릭</kbd>사격</span><span><kbd>우클릭</kbd><kbd>Space</kbd>조준경</span><span><kbd>휠</kbd>배율</span><span><kbd>1</kbd><kbd>2</kbd>탄 선택</span><span><kbd>M</kbd>소리</span><span><kbd>K</kbd>킬캠</span><span><kbd>Esc</kbd>일시정지</span></div>
   <div id="scope" class="hidden">
     <div id="vignette"></div>
     <svg width="600" height="600" viewBox="-300 -300 600 600" fill="none" stroke="#111" stroke-width="2">
@@ -5314,10 +5321,11 @@ function clearLineup() {
 }
 
 function setPreview(type) {
-  const key = type + '/' + mgOf(type) + '/' + skinIdOf(type);
+  const sid = pv.tryOn && pv.tryOn.type === type ? pv.tryOn.id : skinIdOf(type);   // 미보유 도색 미리보기
+  const key = type + '/' + mgOf(type) + '/' + sid;
   if (pv.key === key) return;
   if (pv.model) { pv.sc.remove(pv.model.root); disposeGroup(pv.model.root); }
-  pv.model = buildModel(type, mgOf(type), skinIdOf(type)); pv.type = type; pv.key = key;
+  pv.model = buildModel(type, mgOf(type), sid); pv.type = type; pv.key = key;
   pv.sc.add(pv.model.root);
 }
 function renderPreview(w, h) {
@@ -5427,8 +5435,8 @@ function renderSkins() {
   const type = settings.tank, cur = skinIdOf(type);
   skinThumbs(type);
   $('skinList').innerHTML = Sim.SKINS[type].map(sk => {
-    const own = skinOwned(type, sk.id);
-    return `<div class="sk ${sk.id === cur ? 'sel' : ''} ${own ? '' : 'locked'}" data-skin="${sk.id}" title="${sk.name}"><img src="${skinImgs[type + '/' + sk.id]}" alt="${sk.name}">${sk.name}<span class="pr">${sk.id === cur ? '사용 중' : own ? '보유' : sk.cost.toLocaleString() + ' 크레딧'}</span></div>`;
+    const own = skinOwned(type, sk.id), tr = pv.tryOn && pv.tryOn.type === type && pv.tryOn.id === sk.id;
+    return `<div class="sk ${sk.id === cur ? 'sel' : ''} ${own ? '' : 'locked'} ${tr ? 'try' : ''}" data-skin="${sk.id}" title="${sk.name}"><img src="${skinImgs[type + '/' + sk.id]}" alt="${sk.name}">${sk.name}<span class="pr">${sk.id === cur ? '사용 중' : own ? '보유' : tr ? '미리보기 · 구매 ' + sk.cost.toLocaleString() : sk.cost.toLocaleString() + ' 크레딧'}</span></div>`;
   }).join('');
 }
 
@@ -5528,11 +5536,13 @@ function buildMenu() {
     const el = e.target.closest('.sk'); if (!el) return;
     const type = settings.tank, sk = Sim.SKINS[type].find(x => x.id === el.dataset.skin);
     if (!skinOwned(type, sk.id)) {
+      const tr = pv.tryOn && pv.tryOn.type === type && pv.tryOn.id === sk.id;
+      if (!tr) { pv.tryOn = { type, id: sk.id }; sync(); return; }   // 첫 클릭: 사지 않고 격납고 전차에 입혀 보기
       if (prog.credits < sk.cost) { el.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 200); return; }
       if (!confirm(`${Sim.TANKS[type].name} · ${sk.name} 도색을 ${sk.cost.toLocaleString()} 크레딧에 구매할까요?`)) return;
       prog.credits -= sk.cost; ((prog.skinsOwned ||= {})[type] ||= []).push(sk.id);
     }
-    (prog.skin ||= {})[type] = sk.id; saveProg(); sync();
+    pv.tryOn = null; (prog.skin ||= {})[type] = sk.id; saveProg(); sync();
   };
   $('upgList').onclick = e => {
     const k = e.target.dataset.upg; if (!k) return;
@@ -5540,7 +5550,7 @@ function buildMenu() {
     if (u[k] >= Sim.UPG_MAX || prog.credits < cost) return;
     prog.credits -= cost; u[k]++; saveProg(); sync();
   };
-  $('tankList').onclick = e => { const c = e.target.closest('.card'); if (c) { settings.tank = c.dataset.id; sync(); } };
+  $('tankList').onclick = e => { const c = e.target.closest('.card'); if (c) { settings.tank = c.dataset.id; pv.tryOn = null; sync(); } };
   $('mapList').onchange = e => { settings.map = e.target.value; if (net.room) netSend({ t: 'settings', map: settings.map, diff: settings.diff }); sync(); };
   $('diffList').onclick = e => { if (e.target.dataset.id && !e.target.disabled) { settings.diff = e.target.dataset.id; if (net.room) netSend({ t: 'settings', map: settings.map, diff: settings.diff }); sync(); } };
   menuSync = sync;
