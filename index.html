@@ -254,6 +254,7 @@
   .shellBtn img { height: 26px; border-radius: 0; }
   #shellBtnImgs img, #mgBtnImg img { max-width: 78px; object-fit: cover; }
   @media (max-width: 1250px) { .cs h2 { font-size: 11px !important; } .cs { padding: 0 8px; } #menu .deploy { min-width: 150px; font-size: 30px; } }
+  #mapList { font: 15px var(--stencil, sans-serif); color: #f0d48a; background: linear-gradient(180deg, #4a4a3a, #2a2a20); border: 1px solid #0b0c08; box-shadow: inset 0 1px 0 rgba(255,255,255,.15); padding: 8px 10px; cursor: pointer; } #mapList option { background: #2a2a20; }
   /* 출격 버튼: 경고 줄무늬 틀 + 올리브 철판 + 스텐실 */
   #menu .deploy { position: relative; height: 100%; min-width: 190px; padding: 0 26px; font-family: var(--stencil); font-size: 36px; letter-spacing: 8px; color: #f4ead0;
     background: linear-gradient(180deg, #6a7034, #3f4420 60%, #353a1a); border: 6px solid transparent;
@@ -318,7 +319,7 @@
     </div>
   </details>
   <div class="hg-console">
-    <div class="cs"><h2>작전 지역</h2><div id="mapList" class="opts"></div></div>
+    <div class="cs"><h2>작전 지역</h2><select id="mapList"></select></div>
     <div class="cs"><h2>적 숙련도</h2><div id="diffList" class="opts"></div></div>
     <div class="cs"><h2>탑재 장비</h2><div class="opts">
       <button id="mgBtn" class="shellBtn" title="기관총 교체"><span>기관총</span><span id="mgBtnImg"></span></button>
@@ -417,6 +418,8 @@
 </script>
 <script src="shared/sim.js"></script>
 <script src="maps/normandy.js"></script>
+<script src="maps/ardennes.js"></script>
+<script src="maps/desert.js"></script>
 <script src="client/models.js"></script>
 <script src="client/world.js"></script>
 <script src="client/hangar.js"></script>
@@ -459,7 +462,7 @@ const SKY = new THREE.Color(0x9fb3c4);
 scene.background = SKY;
 scene.fog = new THREE.FogExp2(SKY, 0.0028);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2000);
-scene.add(new THREE.HemisphereLight(0xcfe0ee, 0x4a4230, 1.2));
+const hemi = new THREE.HemisphereLight(0xcfe0ee, 0x4a4230, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -468,6 +471,25 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3();
+// 눈 내림 (겨울 맵): 카메라 주변 80m 상자 안에서 떨어지며 반복
+const snow = (() => {
+  const n = 5000, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) pos[i] = (Math.random() - 0.5) * 80;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
+  pts.frustumCulled = false; pts.visible = false; scene.add(pts); return pts;
+})();
+function updateSnow(dt) {
+  if (!snow.visible) return;
+  const a = snow.geometry.attributes.position, c = camera.position, t = performance.now() / 1000;
+  for (let i = 0; i < a.count; i++) {
+    let x = a.getX(i) + Math.sin(t + i) * 0.4 * dt + 1.2 * dt, y = a.getY(i) - (1.5 + (i % 7) * 0.15) * dt, z = a.getZ(i);
+    // 카메라 기준 상자 밖으로 나가면 반대편으로 (월드 좌표, 상대 위치로 감쌈)
+    const wrap = (v, o) => ((v - o + 40) % 80 + 80) % 80 - 40 + o;
+    a.setXYZ(i, wrap(x, c.x), wrap(y, c.y), wrap(z, c.z));
+  }
+  a.needsUpdate = true;
+}
 const flash = new THREE.PointLight(0xffb060, 0, 60, 2);
 scene.add(flash);
 
@@ -505,6 +527,10 @@ function buildScene(game) {
   const env = game.map.env;
   SKY.set(env.sky); scene.fog.color.copy(SKY); scene.fog.density = env.fog;
   SUN_OFFSET.set(...env.sun).normalize().multiplyScalar(150);
+  // 맵별 빛 색 (겨울: 차갑고 흐림, 사막: 뜨겁고 강함)
+  sun.color.set(env.sunCol ?? 0xfff1dd); sun.intensity = env.sunI ?? 2.4;
+  hemi.color.set(env.hemiSky ?? 0xcfe0ee); hemi.groundColor.set(env.hemiGround ?? 0x4a4230); hemi.intensity = env.hemiI ?? 1.2;
+  snow.visible = !!env.snowfall;
   world = WorldBuilder.build(THREE, UTILS, game);  // 지형·도로·밭·풀·나무·소품·건물·잔해 (client/world.js)
   scene.add(world.group);
   drawMinimapBase(game);
@@ -1315,7 +1341,7 @@ function showResult() {
   const r = game.result, win = r.winner === me.team, s = me.stats;
   $('resTitle').textContent = r.winner == null ? '무승부' : win ? '승리' : '패배';
   $('resTitle').className = r.winner == null ? '' : win ? 'win' : 'lose';
-  $('resSub').textContent = `${MAPS[settings.map].name} · ${r.reason === 'time' ? '제한 시간 종료' : '한 팀 전멸'} · 소요 시간 ${fmt(r.time)} · AI ${DIFF_KR[settings.diff]}`;
+  $('resSub').textContent = `${(game.map.name || MAPS[settings.map].name)} · ${r.reason === 'time' ? '제한 시간 종료' : '한 팀 전멸'} · 소요 시간 ${fmt(r.time)} · AI ${DIFF_KR[settings.diff]}`;
   const shots = Math.max(1, s.shots);
   const used = Sim.SHELL_ORDER.filter(k => s.used[k]).map(k => `${k} ${Math.round(s.used[k] / shots * 100)}%`).join(' · ') || '-';
   $('resMine').innerHTML = [
@@ -1369,7 +1395,7 @@ function netConnect() {
 }
 $('mpJoin').addEventListener('click', netConnect);
 $('mpLeave').addEventListener('click', () => { if (net.ws) net.ws.close(); mpMsg(''); });
-$('mpStart').addEventListener('click', () => netSend({ t: 'start', diff: settings.diff }));
+$('mpStart').addEventListener('click', () => netSend({ t: 'start', diff: settings.diff, map: settings.map }));
 
 function onNet(m) {
   if (m.t === 'hello') net.pid = m.pid;
@@ -1599,7 +1625,7 @@ const pips = n => `<span class="pips">${Array.from({ length: Sim.UPG_MAX }, (_, 
 function buildMenu() {
   $('tankList').innerHTML = Object.entries(Sim.TANKS).map(([id, d]) => `
     <div class="card" data-id="${id}"><img alt="${d.name}"><div><b>${d.name}</b><br><span class="role">${NATION[d.nation]} · ${d.role}</span><br><span class="lv">업그레이드 <b data-lv="${id}"></b> / 30</span></div></div>`).join('');
-  $('mapList').innerHTML = Object.values(MAPS).map(m => `<button data-id="${m.id}" title="${m.desc}">${m.name}</button>`).join('');
+  $('mapList').innerHTML = Object.values(MAPS).map(m => `<option value="${m.id}" title="${m.desc}">${m.name}</option>`).join('');
   $('diffList').innerHTML = Object.entries(DIFF_KR).map(([k, v]) => `<button data-id="${k}">${v}</button>`).join('');
   // 카드 썸네일: 격납고 장면으로 한 장씩 촬영
   for (const id of Object.keys(Sim.TANKS)) {
@@ -1611,7 +1637,7 @@ function buildMenu() {
   shootMgs();
   const sync = () => {
     document.querySelectorAll('#tankList .card').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.tank));
-    document.querySelectorAll('#mapList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.map));
+    $('mapList').value = settings.map;
     document.querySelectorAll('#diffList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.diff));
     document.querySelectorAll('[data-lv]').forEach(el => { el.textContent = upgTotal(el.dataset.lv); });
     $('credits').textContent = prog.credits.toLocaleString(); $('xp').textContent = prog.xp.toLocaleString();
@@ -1686,7 +1712,7 @@ function buildMenu() {
     prog.credits -= cost; u[k]++; saveProg(); sync();
   };
   $('tankList').onclick = e => { const c = e.target.closest('.card'); if (c) { settings.tank = c.dataset.id; sync(); } };
-  $('mapList').onclick = e => { if (e.target.dataset.id) { settings.map = e.target.dataset.id; sync(); } };
+  $('mapList').onchange = e => { settings.map = e.target.value; sync(); };
   $('diffList').onclick = e => { if (e.target.dataset.id) { settings.diff = e.target.dataset.id; sync(); } };
   menuSync = sync;
   sync();
@@ -1742,6 +1768,7 @@ renderer.setAnimationLoop(() => {
     updateDebris(sdt);
     updateRings(sdt);
     updateMgTracers(sdt);
+    updateSnow(dt);
     if (world && (wreckT -= sdt) < 0) { wreckT = 0.35; for (const w of world.wrecks) emit(new THREE.Vector3(w.x, w.y, w.z).add(rv(1)), { color: 0x3a3632, size: 1.5, grow: 2.5, life: 7, opacity: 0.35, vel: new THREE.Vector3(0.6, 2.2, 0.3), drag: 0.7 }); }
     updateHUD(dt, focus);
     renderer.render(scene, camera);

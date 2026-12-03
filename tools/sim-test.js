@@ -2,9 +2,9 @@
 // 1) 맵 체크리스트 (계획서 7.5): 스폰 간 시선 차단, 웨이포인트 연결성
 // 2) AI 대 AI 전체 경기를 끝까지 돌려 승률·소요 시간 확인
 const Sim = require('../shared/sim.js');
-const map = require('../maps/normandy.js');
+const map = require(`../maps/${process.argv[3] || 'normandy'}.js`);
 
-const N = Number(process.argv[2] || 10);
+const N = Number(process.argv[2] || 10);   // 사용법: node tools/sim-test.js [판 수] [맵 id]
 let ok = true;
 const check = (name, pass, info = '') => { console.log(`${pass ? '✔' : '✘'} ${name} ${info}`); if (!pass) ok = false; };
 

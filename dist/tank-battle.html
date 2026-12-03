@@ -254,6 +254,7 @@
   .shellBtn img { height: 26px; border-radius: 0; }
   #shellBtnImgs img, #mgBtnImg img { max-width: 78px; object-fit: cover; }
   @media (max-width: 1250px) { .cs h2 { font-size: 11px !important; } .cs { padding: 0 8px; } #menu .deploy { min-width: 150px; font-size: 30px; } }
+  #mapList { font: 15px var(--stencil, sans-serif); color: #f0d48a; background: linear-gradient(180deg, #4a4a3a, #2a2a20); border: 1px solid #0b0c08; box-shadow: inset 0 1px 0 rgba(255,255,255,.15); padding: 8px 10px; cursor: pointer; } #mapList option { background: #2a2a20; }
   /* 출격 버튼: 경고 줄무늬 틀 + 올리브 철판 + 스텐실 */
   #menu .deploy { position: relative; height: 100%; min-width: 190px; padding: 0 26px; font-family: var(--stencil); font-size: 36px; letter-spacing: 8px; color: #f4ead0;
     background: linear-gradient(180deg, #6a7034, #3f4420 60%, #353a1a); border: 6px solid transparent;
@@ -318,7 +319,7 @@
     </div>
   </details>
   <div class="hg-console">
-    <div class="cs"><h2>작전 지역</h2><div id="mapList" class="opts"></div></div>
+    <div class="cs"><h2>작전 지역</h2><select id="mapList"></select></div>
     <div class="cs"><h2>적 숙련도</h2><div id="diffList" class="opts"></div></div>
     <div class="cs"><h2>탑재 장비</h2><div class="opts">
       <button id="mgBtn" class="shellBtn" title="기관총 교체"><span>기관총</span><span id="mgBtnImg"></span></button>
@@ -1541,6 +1542,264 @@ else (root.MAPS = root.MAPS || {})[map.id] = map;
 
 </script>
 <script>
+// 맵 2: 아르덴 (1944년 겨울, 바스토뉴 주변). 눈 덮인 침엽수림과 능선 사이 교차로 마을
+// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 숲이 빽빽해 근거리 매복전 위주
+(function (root) {
+const deg = d => d * Math.PI / 180;
+
+// 교차로 마을: 도로 양옆으로 늘어선 집 (중앙 광장은 비움)
+const town = [];
+for (const [d, side] of [[30, 1], [52, 1], [74, 1], [30, -1], [52, -1], [74, -1]]) {
+  town.push({ type: 'house', x: d, z: 16 * side, rot: 0, w: 8, d: 7 });          // 동서 도로변
+  town.push({ type: 'house', x: -d, z: -16 * side, rot: 0, w: 8, d: 7 });
+  town.push({ type: 'house', x: 16 * side, z: -d, rot: deg(90), w: 8, d: 7 });  // 남북 도로변
+  town.push({ type: 'house', x: -16 * side, z: d, rot: deg(90), w: 8, d: 7 });
+}
+
+// 산림 감시 초소 (농가 대신)
+const lodge = (cx, cz, s) => [
+  { type: 'barn', x: cx + 6 * s, z: cz - 8 * s, rot: 0.7, w: 9, d: 13, h: 7 },
+  { type: 'house', x: cx - 10 * s, z: cz + 4 * s, rot: 0.7, w: 7, d: 7 },
+];
+
+// 숲 사이 진지: 참호 띠 (점대칭 쌍으로)
+const foxholes = [];
+for (const [x, z] of [[-120, -40], [-60, -150], [-250, 80], [-180, -250]]) {
+  foxholes.push([[x - 12, z], [x - 4, z + 5], [x + 6, z + 3], [x + 14, z + 8]]);
+  foxholes.push([[-x + 12, -z], [-x + 4, -z - 5], [-x - 6, -z - 3], [-x - 14, -z - 8]]);
+}
+
+const map = {
+  id: 'ardennes',
+  name: '아르덴 설원',
+  desc: '눈 덮인 침엽수림과 교차로 마을. 시야가 짧은 근거리 매복전',
+  seed: 1216,
+  env: {
+    sky: 0xb9c3cc, fog: 0.0042, sun: [0.3, 0.45, -0.6], grass: 0xe6eaee, dry: 0xc9ced4, dirt: 0x6f6a62, road: 0x8a7f72,
+    sunCol: 0xdfe8f5, sunI: 1.6, hemiSky: 0xdfe8f2, hemiGround: 0x8a8e94, hemiI: 1.5,
+    foliage: 'snow', grassN: 7000, snowfall: true,
+  },
+  terrain: {
+    waves: [[6, 0.012, 0.01, 0.4], [2.5, 0.031, 0.025, 1.1], [0.5, 0.12, 0.1, 0.2]],
+    // 높은 능선 2개 + 스폰 뒤 언덕
+    hills: [[150, -170, 95, 22], [-150, 170, 95, 22], [-280, -270, 55, 12], [280, 270, 55, 12], [-60, 260, 50, 8], [60, -260, 50, 8]],
+    flats: [[0, 0, 95], [345, -345, 28], [-345, 345, 28]],
+  },
+  buildings: [...town, ...lodge(345, -345, 1), ...lodge(-345, 345, -1),
+    { type: 'church', x: -40, z: 40, rot: deg(45), w: 12, d: 22, h: 12 },          // 광장 모퉁이 교회
+    { type: 'church', x: 40, z: -40, rot: deg(45), w: 12, d: 22, h: 12 },           // 맞은편 교회 (점대칭)
+    { type: 'ruin', x: -230, z: 330, rot: 0.2, w: 12, d: 10, h: 4 }, { type: 'ruin', x: 230, z: -330, rot: 0.2, w: 12, d: 10, h: 4 },
+  ],
+  roads: [
+    { w: 7, pts: [[-345, -315], [-220, -220], [-110, -110], [0, 0], [110, 110], [220, 220], [345, 315]] },
+    { w: 6, pts: [[-395, 0], [-230, 5], [-120, 0], [0, 0], [120, 0], [230, -5], [395, 0]] },
+    { w: 6, pts: [[0, -395], [-5, -230], [0, -120], [0, 0], [0, 120], [5, 230], [0, 395]] },
+    { w: 4, pts: [[-340, -300], [-340, -150], [-330, 50], [-300, 250], [-150, 330], [50, 340], [200, 330], [300, 352]] },
+    { w: 4, pts: [[-300, -340], [-200, -330], [-50, -340], [150, -330], [300, -250], [330, -50], [340, 150], [352, 300]] },
+  ],
+  fields: [[-300, -170, 50, 90, 'meadow', 0], [300, 170, 50, 90, 'meadow', 0]],
+  walls: [
+    [[-24, -24], [-24, -60]], [[24, 24], [24, 60]], [[-90, 24], [-60, 24]], [[90, -24], [60, -24]],
+    [[318, -372], [318, -330]], [[-318, 372], [-318, 330]],
+  ],
+  fences: [
+    [[-352, -220], [-352, -60]], [[352, 220], [352, 60]],
+    [[-260, -320], [-140, -320]], [[260, 320], [140, 320]],
+  ],
+  poles: [[1, 30, 8], [2, 30, 8]],
+  props: [
+    { type: 'wreck', x: -140, z: -95, rot: 0.8, tank: 'sherman' }, { type: 'wreck', x: 140, z: 95, rot: -2.3, tank: 'tiger' },
+    { type: 'wreck', x: -25, z: -180, rot: 1.6, tank: 'panther' }, { type: 'wreck', x: 25, z: 180, rot: -1.5, tank: 'sherman' },
+    { type: 'wreck', x: 95, z: -12, rot: 1.6, tank: 'sherman' }, { type: 'wreck', x: -95, z: 12, rot: -1.5, tank: 'panther' },
+    { type: 'truck', x: -200, z: -12, rot: 1.6 }, { type: 'truck', x: 200, z: 12, rot: -1.5 },
+    { type: 'truck', x: -12, z: -210, rot: 0.1 }, { type: 'truck', x: 12, z: 210, rot: 3.1 },
+    { type: 'truck', x: -265, z: -235, rot: 0.7 }, { type: 'truck', x: 265, z: 235, rot: 3.8 },
+    { type: 'well', x: 12, z: -14 }, { type: 'well', x: -12, z: 14 }, { type: 'well', x: 330, z: -360 }, { type: 'well', x: -330, z: 360 },
+    { type: 'sign', x: 9, z: -9, rot: 0.8 }, { type: 'sign', x: -9, z: 9, rot: -2.3 },
+    { type: 'sign', x: -352, z: -322, rot: 0.8 }, { type: 'sign', x: 352, z: 322, rot: -2.3 },
+    ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => { const a = i * 0.45; return [
+      { type: 'sandbag', x: -26 + Math.cos(a) * 7, z: -26 + Math.sin(a) * 7, rot: a }, { type: 'sandbag', x: 26 - Math.cos(a) * 7, z: 26 - Math.sin(a) * 7, rot: a }]; }),
+  ],
+  scatter: [
+    { type: 'crate', n: 16, area: [0, 0, 150, 150] }, { type: 'barrel', n: 22, area: [0, 0, 150, 150] },
+    { type: 'tent', n: 7, area: [-300, -250, 50, 30] }, { type: 'tent', n: 7, area: [300, 250, 50, 30] },
+    { type: 'crate', n: 8, area: [-300, -250, 50, 30] }, { type: 'crate', n: 8, area: [300, 250, 50, 30] },
+    { type: 'barrel', n: 8, area: [345, -345, 50, 50] }, { type: 'barrel', n: 8, area: [-345, 345, 50, 50] },
+    { type: 'grave', n: 14, area: [-60, 60, 20, 14] }, { type: 'grave', n: 14, area: [60, -60, 20, 14] },
+    { type: 'cart', n: 3, area: [0, 0, 140, 140] },
+  ],
+  craters: 85,
+  hedgehogs: [[[-130, -40], [-155, -62]], [[130, 40], [155, 62]], [[-150, -180], [-125, -205]], [[150, 180], [125, 205]], [[60, -190], [90, -200]], [[-60, 190], [-90, 200]]],
+  orchards: [],
+  trenches: foxholes,
+  puddles: 0, mounds: 55,
+  // 빽빽한 침엽수림 (노르망디보다 크고 촘촘)
+  forests: [
+    [-230, 0, 70, 150, 190], [230, 0, 70, 150, 190],
+    [0, -230, 150, 70, 190], [0, 230, 150, 70, 190],
+    [-170, 260, 100, 45, 80], [170, -260, 100, 45, 80],
+    [-370, 120, 45, 140, 70], [370, -120, 45, 140, 70],
+    [120, 370, 140, 45, 70], [-120, -370, 140, 45, 70],
+    [-240, -140, 60, 50, 55], [240, 140, 60, 50, 55],
+  ],
+  scatterTrees: 200,
+  hedges: [[90, -120, 90, -60], [-90, 120, -90, 60], [-120, 90, -60, 90], [120, -90, 60, -90]],
+  rocks: 50,
+  spawns: {
+    A: [[-352, -300, deg(45)], [-338, -322, deg(45)], [-322, -342, deg(45)], [-300, -352, deg(45)], [-322, -305, deg(45)]],
+    B: [[352, 300, deg(-135)], [338, 322, deg(-135)], [322, 342, deg(-135)], [300, 352, deg(-135)], [322, 305, deg(-135)]],
+  },
+  // 경로 구조는 노르망디와 같음 (모서리 두 갈래 + 중앙 대각선 + 능선 2곳)
+  waypoints: [
+    { id: 0, x: -330, z: -330, tags: [], links: [2, 8, 14] },
+    { id: 1, x: 330, z: 330, tags: [], links: [7, 13, 18] },
+    { id: 2, x: -340, z: -150, tags: ['cover'], links: [0, 3] },
+    { id: 3, x: -330, z: 50, tags: ['cover'], links: [2, 4, 19] },
+    { id: 4, x: -300, z: 250, tags: ['cover'], links: [3, 5] },
+    { id: 5, x: -150, z: 330, tags: [], links: [4, 6, 19] },
+    { id: 6, x: 50, z: 340, tags: ['cover'], links: [5, 7] },
+    { id: 7, x: 200, z: 330, tags: [], links: [6, 1] },
+    { id: 8, x: -200, z: -330, tags: [], links: [0, 9] },
+    { id: 9, x: -50, z: -340, tags: ['cover'], links: [8, 10] },
+    { id: 10, x: 150, z: -330, tags: [], links: [9, 11, 20] },
+    { id: 11, x: 300, z: -250, tags: ['cover'], links: [10, 12] },
+    { id: 12, x: 330, z: -50, tags: ['cover'], links: [11, 13, 20] },
+    { id: 13, x: 340, z: 150, tags: ['cover'], links: [12, 1] },
+    { id: 14, x: -220, z: -220, tags: ['open'], links: [0, 15] },
+    { id: 15, x: -110, z: -110, tags: ['cover'], links: [14, 16, 19, 20] },
+    { id: 16, x: 0, z: 0, tags: ['cover'], links: [15, 17] },
+    { id: 17, x: 110, z: 110, tags: ['cover'], links: [16, 18, 19, 20] },
+    { id: 18, x: 220, z: 220, tags: ['open'], links: [17, 1] },
+    { id: 19, x: -150, z: 170, tags: ['highground'], links: [3, 5, 15, 17] },
+    { id: 20, x: 150, z: -170, tags: ['highground'], links: [10, 12, 15, 17] },
+  ],
+  routes: { L: [0, 2, 3, 4, 5, 6, 7, 1], C: [0, 14, 15, 16, 17, 18, 1], R: [0, 8, 9, 10, 11, 12, 13, 1] },
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = map;
+else (root.MAPS = root.MAPS || {})[map.id] = map;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// 맵 3: 북아프리카 사막 (1942년 엘 알라메인). 모래 언덕과 바위 능선, 중앙 폐허 요새
+// 좌표: 800m × 800m. A팀 남서, B팀 북동. 점대칭. 탁 트인 장거리 포격전 + 언덕 뒤 매복
+(function (root) {
+const deg = d => d * Math.PI / 180;
+
+// 중앙 요새 폐허: 사각 성벽 조각 (모서리 대각 진입로는 비움)
+const fort = [];
+for (const [x, z, r] of [[-18, -48, 0], [18, 48, 0], [-48, 18, deg(90)], [48, -18, deg(90)], [18, -48, 0], [-18, 48, 0], [-48, -18, deg(90)], [48, 18, deg(90)]])
+  fort.push({ type: 'ruin', x, z, rot: r, w: 16, d: 6, h: 6 });
+
+// 오아시스 마을 (점대칭 2곳): 흙벽 폐허 + 창고
+const oasis = (cx, cz, s) => [
+  { type: 'ruin', x: cx - 12 * s, z: cz + 6 * s, rot: 0.3, w: 10, d: 9, h: 4 },
+  { type: 'ruin', x: cx + 8 * s, z: cz - 14 * s, rot: 0.3, w: 9, d: 9, h: 5 },
+  { type: 'barn', x: cx + 14 * s, z: cz + 10 * s, rot: 0.3, w: 9, d: 12, h: 6 },
+];
+
+const map = {
+  id: 'desert',
+  name: '엘 알라메인',
+  desc: '모래 언덕과 바위 능선, 중앙 폐허 요새. 멀리서 쏘는 장거리 포격전',
+  seed: 1942,
+  env: {
+    sky: 0xd8cbb0, fog: 0.0019, sun: [-0.3, 0.9, 0.25], grass: 0xc9a974, dry: 0xd8bf8c, dirt: 0x9c7a52, road: 0xa88a62,
+    sunCol: 0xfff0d0, sunI: 3.0, hemiSky: 0xf1e3c4, hemiGround: 0x9a7d55, hemiI: 1.3,
+    foliage: 'dry', grassN: 2500, edgeTrees: 0,
+  },
+  terrain: {
+    // 큰 모래 물결 + 잔물결
+    waves: [[5, 0.009, 0.006, 0.7], [3, 0.022, 0.03, 1.9], [0.8, 0.07, 0.05, 0.3]],
+    // 스폰을 가리는 큰 모래 언덕 + 중앙 양옆 능선
+    hills: [[-230, -230, 70, 16], [230, 230, 70, 16], [150, -170, 85, 18], [-150, 170, 85, 18], [-60, -250, 50, 10], [60, 250, 50, 10], [-260, -60, 50, 10], [260, 60, 50, 10]],
+    flats: [[0, 0, 70], [345, -345, 30], [-345, 345, 30]],
+  },
+  buildings: [...fort, ...oasis(345, -345, 1), ...oasis(-345, 345, -1),
+    { type: 'ruin', x: -200, z: 40, rot: 0.6, w: 12, d: 8, h: 4 }, { type: 'ruin', x: 200, z: -40, rot: 0.6, w: 12, d: 8, h: 4 },
+  ],
+  roads: [
+    { w: 8, pts: [[-345, -315], [-220, -220], [-110, -110], [0, 0], [110, 110], [220, 220], [345, 315]] },
+    { w: 5, pts: [[-340, -300], [-340, -150], [-330, 50], [-300, 250], [-150, 330], [50, 340], [200, 330], [300, 352]] },
+    { w: 5, pts: [[-300, -340], [-200, -330], [-50, -340], [150, -330], [300, -250], [330, -50], [340, 150], [352, 300]] },
+  ],
+  fields: [],
+  walls: [[[318, -372], [318, -330]], [[-318, 372], [-318, 330]], [[372, -318], [330, -318]], [[-372, 318], [-330, 318]]],
+  fences: [],
+  poles: [[0, 40, 8]],
+  props: [
+    { type: 'wreck', x: -160, z: -60, rot: 1.0, tank: 'sherman' }, { type: 'wreck', x: 160, z: 60, rot: -2.1, tank: 'panther' },
+    { type: 'wreck', x: -90, z: 230, rot: 0.4, tank: 'cromwell' }, { type: 'wreck', x: 90, z: -230, rot: 2.6, tank: 'tiger' },
+    { type: 'wreck', x: -250, z: 120, rot: 2.0, tank: 'churchill' }, { type: 'wreck', x: 250, z: -120, rot: -1.2, tank: 'sherman' },
+    { type: 'wreck', x: 70, z: 20, rot: 0.3, tank: 'cromwell' }, { type: 'wreck', x: -70, z: -20, rot: 3.4, tank: 'tiger' },
+    { type: 'truck', x: -120, z: -150, rot: 0.8 }, { type: 'truck', x: 120, z: 150, rot: 3.9 },
+    { type: 'truck', x: -270, z: -190, rot: 0.6 }, { type: 'truck', x: 270, z: 190, rot: 3.7 },
+    { type: 'truck', x: 180, z: -300, rot: 1.2 }, { type: 'truck', x: -180, z: 300, rot: 4.3 },
+    { type: 'well', x: 340, z: -330 }, { type: 'well', x: -340, z: 330 },
+    { type: 'sign', x: -352, z: -322, rot: 0.8 }, { type: 'sign', x: 352, z: 322, rot: -2.3 }, { type: 'sign', x: 12, z: -10, rot: 0.8 },
+    ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => { const a = i * 0.4; return [
+      { type: 'sandbag', x: -150 + Math.cos(a) * 9, z: 170 - Math.sin(a) * 9, rot: a }, { type: 'sandbag', x: 150 - Math.cos(a) * 9, z: -170 + Math.sin(a) * 9, rot: a },
+      { type: 'sandbag', x: -230 + Math.cos(a) * 8, z: -180 + Math.sin(a) * 8, rot: a }, { type: 'sandbag', x: 230 - Math.cos(a) * 8, z: 180 - Math.sin(a) * 8, rot: a }]; }),
+  ],
+  scatter: [
+    { type: 'barrel', n: 30, area: [0, 0, 160, 160] }, { type: 'crate', n: 20, area: [0, 0, 160, 160] },
+    { type: 'tent', n: 8, area: [-290, -280, 60, 30] }, { type: 'tent', n: 8, area: [290, 280, 60, 30] },
+    { type: 'barrel', n: 14, area: [-290, -280, 60, 30] }, { type: 'barrel', n: 14, area: [290, 280, 60, 30] },
+    { type: 'crate', n: 8, area: [345, -345, 50, 50] }, { type: 'crate', n: 8, area: [-345, 345, 50, 50] },
+    { type: 'grave', n: 12, area: [-120, 250, 20, 10] }, { type: 'grave', n: 12, area: [120, -250, 20, 10] },
+    { type: 'cart', n: 2, area: [345, -345, 40, 40] }, { type: 'cart', n: 2, area: [-345, 345, 40, 40] },
+  ],
+  craters: 110,
+  // 용의 이빨(대전차 장애물) 줄
+  hedgehogs: [[[-150, -200], [-120, -230]], [[150, 200], [120, 230]], [[40, -200], [70, -215]], [[-40, 200], [-70, 215]], [[-200, 60], [-230, 30]], [[200, -60], [230, -30]]],
+  // 오아시스 야자수 (마른 잎)
+  orchards: [[-262, 305, 40, 22, 9], [262, -305, 40, 22, 9]],
+  trenches: [[[-168, 150], [-156, 158], [-142, 162], [-130, 172]], [[168, -150], [156, -158], [142, -162], [130, -172]],
+    [[-262, -248], [-250, -262], [-236, -270]], [[262, 248], [250, 262], [236, 270]],
+    [[-60, -120], [-48, -128], [-34, -126]], [[60, 120], [48, 128], [34, 126]]],
+  puddles: 0, mounds: 70,
+  // 나무 대신 덤불 숲이 드문드문
+  forests: [[-300, 120, 30, 60, 14], [300, -120, 30, 60, 14], [120, 300, 60, 30, 14], [-120, -300, 60, 30, 14]],
+  scatterTrees: 20,
+  hedges: [],
+  rocks: 160,
+  spawns: {
+    A: [[-352, -300, deg(45)], [-338, -322, deg(45)], [-322, -342, deg(45)], [-300, -352, deg(45)], [-322, -305, deg(45)]],
+    B: [[352, 300, deg(-135)], [338, 322, deg(-135)], [322, 342, deg(-135)], [300, 352, deg(-135)], [322, 305, deg(-135)]],
+  },
+  waypoints: [
+    { id: 0, x: -330, z: -330, tags: [], links: [2, 8, 14] },
+    { id: 1, x: 330, z: 330, tags: [], links: [7, 13, 18] },
+    { id: 2, x: -340, z: -150, tags: [], links: [0, 3] },
+    { id: 3, x: -330, z: 50, tags: ['cover'], links: [2, 4, 19] },
+    { id: 4, x: -300, z: 250, tags: [], links: [3, 5] },
+    { id: 5, x: -150, z: 330, tags: [], links: [4, 6, 19] },
+    { id: 6, x: 50, z: 340, tags: [], links: [5, 7] },
+    { id: 7, x: 200, z: 330, tags: [], links: [6, 1] },
+    { id: 8, x: -200, z: -330, tags: [], links: [0, 9] },
+    { id: 9, x: -50, z: -340, tags: [], links: [8, 10] },
+    { id: 10, x: 150, z: -330, tags: [], links: [9, 11, 20] },
+    { id: 11, x: 300, z: -250, tags: [], links: [10, 12] },
+    { id: 12, x: 330, z: -50, tags: ['cover'], links: [11, 13, 20] },
+    { id: 13, x: 340, z: 150, tags: [], links: [12, 1] },
+    { id: 14, x: -220, z: -220, tags: ['cover'], links: [0, 15] },
+    { id: 15, x: -110, z: -110, tags: ['open'], links: [14, 16, 19, 20] },
+    { id: 16, x: 0, z: 0, tags: ['cover'], links: [15, 17] },
+    { id: 17, x: 110, z: 110, tags: ['open'], links: [16, 18, 19, 20] },
+    { id: 18, x: 220, z: 220, tags: ['cover'], links: [17, 1] },
+    { id: 19, x: -150, z: 170, tags: ['highground'], links: [3, 5, 15, 17] },
+    { id: 20, x: 150, z: -170, tags: ['highground'], links: [10, 12, 15, 17] },
+  ],
+  routes: { L: [0, 2, 3, 4, 5, 6, 7, 1], C: [0, 14, 15, 16, 17, 18, 1], R: [0, 8, 9, 10, 11, 12, 13, 1] },
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = map;
+else (root.MAPS = root.MAPS || {})[map.id] = map;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 // 탱크 3D 모델 (코드로 생성, 외부 모델 파일 없음). 클래식 스크립트: window.TankModels.build(THREE, utils, type, data)
 // 좌표: +z 앞, +y 위, +x 왼쪽. 원점 = 궤도 바닥 중앙. 포탑·포 피벗 위치는 shared/sim.js의 gun()/boxes()와 같아야 한다.
 (function (root) {
@@ -2489,7 +2748,7 @@ function build(THREE, utils, game) {
     const geo = new T.PlaneGeometry(1000, 1000, 256, 256).rotateX(-PI / 2);
     const pos = geo.attributes.position, colors = [];
     const C = hex => new T.Color(hex);
-    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), c = new T.Color();
+    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(env.road ?? 0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), c = new T.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), y = H(x, z);
       pos.setY(i, y);
@@ -2596,8 +2855,10 @@ function build(THREE, utils, game) {
       instOf(merge(utils, [[new T.BoxGeometry(0.12, 2.2, 0.12), 0.9, 1.1, 0], [new T.BoxGeometry(0.12, 2.2, 0.12), -0.9, 1.1, 0], [new T.BoxGeometry(2.0, 0.08, 0.08), 0, 1.8, 0], [gableGeo(2.2, 0.7, 1.6), 0, 2.2, 0]]), std({ map: TEX.planks(0.3, 0.3) }), N('well'))],
     sign: [instOf(merge(utils, [[new T.BoxGeometry(0.1, 2.4, 0.1), 0, 1.2, 0], [new T.BoxGeometry(0.04, 0.25, 1.2), 0.06, 2.0, 0.4], [new T.BoxGeometry(0.04, 0.25, 1.1), -0.06, 1.65, -0.35, 0, 0.6, 0]]), std({ map: TEX.planks(0.2, 0.2), color: 0xd8ccb0 }), N('sign'))],
   };
-  const col = new T.Color();
-  const tint = (key, i, h, s, l) => { for (const m of inst[key]) if (m.material === leafMat || ['wall', 'barrel', 'crate', 'hay', 'grave'].includes(key)) m.setColorAt(i, col.setHSL(h, s, l)); };
+  const col = new T.Color(), WHITE = new T.Color(0xf2f4f6);
+  // 맵 환경에 따라 잎 색 보정: 겨울은 눈 덮인 흰빛, 사막은 마른 올리브색
+  const foliage = c => env.foliage === 'snow' ? c.lerp(WHITE, 0.55) : env.foliage === 'dry' ? c.offsetHSL(-0.08, -0.12, 0.12) : c;
+  const tint = (key, i, h, s, l) => { for (const m of inst[key]) if (m.material === leafMat || ['wall', 'barrel', 'crate', 'hay', 'grave'].includes(key)) m.setColorAt(i, m.material === leafMat ? foliage(col.setHSL(h, s, l)) : col.setHSL(h, s, l)); };
   for (const [key, list] of Object.entries(kinds)) {
     if (!inst[key]) continue;
     list.forEach((o, i) => {
@@ -2665,7 +2926,7 @@ function build(THREE, utils, game) {
   if (!utils.low) {
     const blade = merge(utils, [[new T.PlaneGeometry(1, 0.7), 0, 0.35, 0], [new T.PlaneGeometry(1, 0.7), 0, 0.35, 0, 0, PI / 2, 0]]);
     const mat = std({ map: TEX.grass(), alphaTest: 0.45, side: T.DoubleSide, roughness: 1 });
-    const n = 24000, mesh = instOf(blade, mat, n, false);
+    const n = env.grassN ?? 24000, mesh = instOf(blade, mat, n, false);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     const solid = game.obstacles.filter(o => !['tree', 'bush'].includes(o.kind));
     let k = 0;
@@ -2678,7 +2939,7 @@ function build(THREE, utils, game) {
       const wheat = f && f.type === 'wheat', sc = 0.6 + R() * 0.8;
       m.compose(p.set(x, H(x, z) - 0.05, z), q.setFromAxisAngle(up, R() * PI), s.set(sc, sc * (wheat ? 1.6 : 1), sc));
       mesh.setMatrixAt(k, m);
-      mesh.setColorAt(k, wheat ? col.setHSL(0.12, 0.45, 0.55 + R() * 0.1) : col.setHSL(0.2 + R() * 0.08, 0.45, 0.28 + R() * 0.12));
+      mesh.setColorAt(k, wheat ? col.setHSL(0.12, 0.45, 0.55 + R() * 0.1) : foliage(col.setHSL(0.2 + R() * 0.08, 0.45, 0.28 + R() * 0.12)));
       k++;
     }
     mesh.count = k;
@@ -2686,7 +2947,7 @@ function build(THREE, utils, game) {
 
   // ── 맵 바깥 숲 (경계가 비어 보이지 않게, 충돌 없음) ──
   {
-    const n = 900, trunk = instOf(pineGeos[0], barkMat, n, false), c1 = instOf(pineGeos[1], leafMat, n, false), c2 = instOf(pineGeos[2], leafMat, n, false);
+    const n = env.edgeTrees ?? 900, trunk = instOf(pineGeos[0], barkMat, n, false), c1 = instOf(pineGeos[1], leafMat, n, false), c2 = instOf(pineGeos[2], leafMat, n, false);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     for (let i = 0; i < n; i++) {
       let x, z;
@@ -2694,7 +2955,7 @@ function build(THREE, utils, game) {
       const sc = 0.9 + R() * 0.7;
       m.compose(p.set(x, H(x, z) - 0.2, z), q.setFromAxisAngle(up, R() * 6), s.set(sc, sc, sc));
       for (const mm of [trunk, c1, c2]) mm.setMatrixAt(i, m);
-      col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06); c1.setColorAt(i, col); c2.setColorAt(i, col);
+      foliage(col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06)); c1.setColorAt(i, col); c2.setColorAt(i, col);
     }
   }
 
@@ -3363,7 +3624,7 @@ const SKY = new THREE.Color(0x9fb3c4);
 scene.background = SKY;
 scene.fog = new THREE.FogExp2(SKY, 0.0028);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 2000);
-scene.add(new THREE.HemisphereLight(0xcfe0ee, 0x4a4230, 1.2));
+const hemi = new THREE.HemisphereLight(0xcfe0ee, 0x4a4230, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -3372,6 +3633,25 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3();
+// 눈 내림 (겨울 맵): 카메라 주변 80m 상자 안에서 떨어지며 반복
+const snow = (() => {
+  const n = 5000, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) pos[i] = (Math.random() - 0.5) * 80;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
+  pts.frustumCulled = false; pts.visible = false; scene.add(pts); return pts;
+})();
+function updateSnow(dt) {
+  if (!snow.visible) return;
+  const a = snow.geometry.attributes.position, c = camera.position, t = performance.now() / 1000;
+  for (let i = 0; i < a.count; i++) {
+    let x = a.getX(i) + Math.sin(t + i) * 0.4 * dt + 1.2 * dt, y = a.getY(i) - (1.5 + (i % 7) * 0.15) * dt, z = a.getZ(i);
+    // 카메라 기준 상자 밖으로 나가면 반대편으로 (월드 좌표, 상대 위치로 감쌈)
+    const wrap = (v, o) => ((v - o + 40) % 80 + 80) % 80 - 40 + o;
+    a.setXYZ(i, wrap(x, c.x), wrap(y, c.y), wrap(z, c.z));
+  }
+  a.needsUpdate = true;
+}
 const flash = new THREE.PointLight(0xffb060, 0, 60, 2);
 scene.add(flash);
 
@@ -3409,6 +3689,10 @@ function buildScene(game) {
   const env = game.map.env;
   SKY.set(env.sky); scene.fog.color.copy(SKY); scene.fog.density = env.fog;
   SUN_OFFSET.set(...env.sun).normalize().multiplyScalar(150);
+  // 맵별 빛 색 (겨울: 차갑고 흐림, 사막: 뜨겁고 강함)
+  sun.color.set(env.sunCol ?? 0xfff1dd); sun.intensity = env.sunI ?? 2.4;
+  hemi.color.set(env.hemiSky ?? 0xcfe0ee); hemi.groundColor.set(env.hemiGround ?? 0x4a4230); hemi.intensity = env.hemiI ?? 1.2;
+  snow.visible = !!env.snowfall;
   world = WorldBuilder.build(THREE, UTILS, game);  // 지형·도로·밭·풀·나무·소품·건물·잔해 (client/world.js)
   scene.add(world.group);
   drawMinimapBase(game);
@@ -4219,7 +4503,7 @@ function showResult() {
   const r = game.result, win = r.winner === me.team, s = me.stats;
   $('resTitle').textContent = r.winner == null ? '무승부' : win ? '승리' : '패배';
   $('resTitle').className = r.winner == null ? '' : win ? 'win' : 'lose';
-  $('resSub').textContent = `${MAPS[settings.map].name} · ${r.reason === 'time' ? '제한 시간 종료' : '한 팀 전멸'} · 소요 시간 ${fmt(r.time)} · AI ${DIFF_KR[settings.diff]}`;
+  $('resSub').textContent = `${(game.map.name || MAPS[settings.map].name)} · ${r.reason === 'time' ? '제한 시간 종료' : '한 팀 전멸'} · 소요 시간 ${fmt(r.time)} · AI ${DIFF_KR[settings.diff]}`;
   const shots = Math.max(1, s.shots);
   const used = Sim.SHELL_ORDER.filter(k => s.used[k]).map(k => `${k} ${Math.round(s.used[k] / shots * 100)}%`).join(' · ') || '-';
   $('resMine').innerHTML = [
@@ -4273,7 +4557,7 @@ function netConnect() {
 }
 $('mpJoin').addEventListener('click', netConnect);
 $('mpLeave').addEventListener('click', () => { if (net.ws) net.ws.close(); mpMsg(''); });
-$('mpStart').addEventListener('click', () => netSend({ t: 'start', diff: settings.diff }));
+$('mpStart').addEventListener('click', () => netSend({ t: 'start', diff: settings.diff, map: settings.map }));
 
 function onNet(m) {
   if (m.t === 'hello') net.pid = m.pid;
@@ -4503,7 +4787,7 @@ const pips = n => `<span class="pips">${Array.from({ length: Sim.UPG_MAX }, (_, 
 function buildMenu() {
   $('tankList').innerHTML = Object.entries(Sim.TANKS).map(([id, d]) => `
     <div class="card" data-id="${id}"><img alt="${d.name}"><div><b>${d.name}</b><br><span class="role">${NATION[d.nation]} · ${d.role}</span><br><span class="lv">업그레이드 <b data-lv="${id}"></b> / 30</span></div></div>`).join('');
-  $('mapList').innerHTML = Object.values(MAPS).map(m => `<button data-id="${m.id}" title="${m.desc}">${m.name}</button>`).join('');
+  $('mapList').innerHTML = Object.values(MAPS).map(m => `<option value="${m.id}" title="${m.desc}">${m.name}</option>`).join('');
   $('diffList').innerHTML = Object.entries(DIFF_KR).map(([k, v]) => `<button data-id="${k}">${v}</button>`).join('');
   // 카드 썸네일: 격납고 장면으로 한 장씩 촬영
   for (const id of Object.keys(Sim.TANKS)) {
@@ -4515,7 +4799,7 @@ function buildMenu() {
   shootMgs();
   const sync = () => {
     document.querySelectorAll('#tankList .card').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.tank));
-    document.querySelectorAll('#mapList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.map));
+    $('mapList').value = settings.map;
     document.querySelectorAll('#diffList button').forEach(el => el.classList.toggle('sel', el.dataset.id === settings.diff));
     document.querySelectorAll('[data-lv]').forEach(el => { el.textContent = upgTotal(el.dataset.lv); });
     $('credits').textContent = prog.credits.toLocaleString(); $('xp').textContent = prog.xp.toLocaleString();
@@ -4590,7 +4874,7 @@ function buildMenu() {
     prog.credits -= cost; u[k]++; saveProg(); sync();
   };
   $('tankList').onclick = e => { const c = e.target.closest('.card'); if (c) { settings.tank = c.dataset.id; sync(); } };
-  $('mapList').onclick = e => { if (e.target.dataset.id) { settings.map = e.target.dataset.id; sync(); } };
+  $('mapList').onchange = e => { settings.map = e.target.value; sync(); };
   $('diffList').onclick = e => { if (e.target.dataset.id) { settings.diff = e.target.dataset.id; sync(); } };
   menuSync = sync;
   sync();
@@ -4646,6 +4930,7 @@ renderer.setAnimationLoop(() => {
     updateDebris(sdt);
     updateRings(sdt);
     updateMgTracers(sdt);
+    updateSnow(dt);
     if (world && (wreckT -= sdt) < 0) { wreckT = 0.35; for (const w of world.wrecks) emit(new THREE.Vector3(w.x, w.y, w.z).add(rv(1)), { color: 0x3a3632, size: 1.5, grow: 2.5, life: 7, opacity: 0.35, vel: new THREE.Vector3(0.6, 2.2, 0.3), drag: 0.7 }); }
     updateHUD(dt, focus);
     renderer.render(scene, camera);

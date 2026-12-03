@@ -119,7 +119,7 @@ function build(THREE, utils, game) {
     const geo = new T.PlaneGeometry(1000, 1000, 256, 256).rotateX(-PI / 2);
     const pos = geo.attributes.position, colors = [];
     const C = hex => new T.Color(hex);
-    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), c = new T.Color();
+    const grass = C(env.grass), dry = C(env.dry), dirt = C(env.dirt), wheat = C(0xb39a55), plowed = C(0x5a4632), meadow = C(0x6c7c3e), road = C(env.road ?? 0x76654a), cob = C(0x7d776a), burnt = C(0x2f2924), c = new T.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), y = H(x, z);
       pos.setY(i, y);
@@ -226,8 +226,10 @@ function build(THREE, utils, game) {
       instOf(merge(utils, [[new T.BoxGeometry(0.12, 2.2, 0.12), 0.9, 1.1, 0], [new T.BoxGeometry(0.12, 2.2, 0.12), -0.9, 1.1, 0], [new T.BoxGeometry(2.0, 0.08, 0.08), 0, 1.8, 0], [gableGeo(2.2, 0.7, 1.6), 0, 2.2, 0]]), std({ map: TEX.planks(0.3, 0.3) }), N('well'))],
     sign: [instOf(merge(utils, [[new T.BoxGeometry(0.1, 2.4, 0.1), 0, 1.2, 0], [new T.BoxGeometry(0.04, 0.25, 1.2), 0.06, 2.0, 0.4], [new T.BoxGeometry(0.04, 0.25, 1.1), -0.06, 1.65, -0.35, 0, 0.6, 0]]), std({ map: TEX.planks(0.2, 0.2), color: 0xd8ccb0 }), N('sign'))],
   };
-  const col = new T.Color();
-  const tint = (key, i, h, s, l) => { for (const m of inst[key]) if (m.material === leafMat || ['wall', 'barrel', 'crate', 'hay', 'grave'].includes(key)) m.setColorAt(i, col.setHSL(h, s, l)); };
+  const col = new T.Color(), WHITE = new T.Color(0xf2f4f6);
+  // 맵 환경에 따라 잎 색 보정: 겨울은 눈 덮인 흰빛, 사막은 마른 올리브색
+  const foliage = c => env.foliage === 'snow' ? c.lerp(WHITE, 0.55) : env.foliage === 'dry' ? c.offsetHSL(-0.08, -0.12, 0.12) : c;
+  const tint = (key, i, h, s, l) => { for (const m of inst[key]) if (m.material === leafMat || ['wall', 'barrel', 'crate', 'hay', 'grave'].includes(key)) m.setColorAt(i, m.material === leafMat ? foliage(col.setHSL(h, s, l)) : col.setHSL(h, s, l)); };
   for (const [key, list] of Object.entries(kinds)) {
     if (!inst[key]) continue;
     list.forEach((o, i) => {
@@ -295,7 +297,7 @@ function build(THREE, utils, game) {
   if (!utils.low) {
     const blade = merge(utils, [[new T.PlaneGeometry(1, 0.7), 0, 0.35, 0], [new T.PlaneGeometry(1, 0.7), 0, 0.35, 0, 0, PI / 2, 0]]);
     const mat = std({ map: TEX.grass(), alphaTest: 0.45, side: T.DoubleSide, roughness: 1 });
-    const n = 24000, mesh = instOf(blade, mat, n, false);
+    const n = env.grassN ?? 24000, mesh = instOf(blade, mat, n, false);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     const solid = game.obstacles.filter(o => !['tree', 'bush'].includes(o.kind));
     let k = 0;
@@ -308,7 +310,7 @@ function build(THREE, utils, game) {
       const wheat = f && f.type === 'wheat', sc = 0.6 + R() * 0.8;
       m.compose(p.set(x, H(x, z) - 0.05, z), q.setFromAxisAngle(up, R() * PI), s.set(sc, sc * (wheat ? 1.6 : 1), sc));
       mesh.setMatrixAt(k, m);
-      mesh.setColorAt(k, wheat ? col.setHSL(0.12, 0.45, 0.55 + R() * 0.1) : col.setHSL(0.2 + R() * 0.08, 0.45, 0.28 + R() * 0.12));
+      mesh.setColorAt(k, wheat ? col.setHSL(0.12, 0.45, 0.55 + R() * 0.1) : foliage(col.setHSL(0.2 + R() * 0.08, 0.45, 0.28 + R() * 0.12)));
       k++;
     }
     mesh.count = k;
@@ -316,7 +318,7 @@ function build(THREE, utils, game) {
 
   // ── 맵 바깥 숲 (경계가 비어 보이지 않게, 충돌 없음) ──
   {
-    const n = 900, trunk = instOf(pineGeos[0], barkMat, n, false), c1 = instOf(pineGeos[1], leafMat, n, false), c2 = instOf(pineGeos[2], leafMat, n, false);
+    const n = env.edgeTrees ?? 900, trunk = instOf(pineGeos[0], barkMat, n, false), c1 = instOf(pineGeos[1], leafMat, n, false), c2 = instOf(pineGeos[2], leafMat, n, false);
     const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     for (let i = 0; i < n; i++) {
       let x, z;
@@ -324,7 +326,7 @@ function build(THREE, utils, game) {
       const sc = 0.9 + R() * 0.7;
       m.compose(p.set(x, H(x, z) - 0.2, z), q.setFromAxisAngle(up, R() * 6), s.set(sc, sc, sc));
       for (const mm of [trunk, c1, c2]) mm.setMatrixAt(i, m);
-      col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06); c1.setColorAt(i, col); c2.setColorAt(i, col);
+      foliage(col.setHSL(0.27 + R() * 0.05, 0.35, 0.13 + R() * 0.06)); c1.setColorAt(i, col); c2.setColorAt(i, col);
     }
   }
 

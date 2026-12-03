@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Sim = require('./shared/sim.js');
-const MAPS = { normandy: require('./maps/normandy.js') };
+const MAPS = Object.fromEntries(['normandy', 'ardennes', 'desert'].map(id => [id, require(`./maps/${id}.js`)]));
 
 const PORT = Number(process.env.PORT) || 8080;
 const ROOT = __dirname;
@@ -111,6 +111,7 @@ function onMessage(c, m) {
     c.tank = m.tank; c.upg = cleanUpg(m.upg); c.shells = Sim.cleanLoadout(m.shells); c.mg = Sim.MGUNS[m.mg] ? m.mg : null; broadcastLobby();
   } else if (m.t === 'start' && c.pid === room.hostId && !room.game) {
     if (Sim.DIFF[m.diff]) room.diff = m.diff;
+    if (MAPS[m.map]) room.map = m.map;   // 방장이 고른 맵
     startMatch();
   } else if (m.t === 'in' && room.game && Array.isArray(m.inputs)) {
     for (const i of m.inputs.slice(0, 20)) {
